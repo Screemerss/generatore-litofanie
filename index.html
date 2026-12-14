@@ -104,7 +104,7 @@ input[type=text]{width:100%;min-height:40px;font:600 16px Inter,sans-serif;backg
 {
 const $=id=>document.getElementById(id);
 // pagina Ko-fi dell'autore (solo il nome dopo ko-fi.com/); vuota = pulsante nascosto
-const KOFI='';
+const KOFI='screemerss';
 if(KOFI){const a=$('kofi');a.href='https://ko-fi.com/'+KOFI;a.hidden=false;
  a.addEventListener('click',e=>{const api=window.pywebview&&window.pywebview.api;if(api){e.preventDefault();api.apri_link(a.href);}});}
 const DEF={qual:'normale',shape:'rett',W:100,H:75,rc:4,np:5,txt:'18',lay:'collage',pc:3,pr:2,pz:'ogni',pg:0.2,R:80,Dc:90,tmin:0.8,tmax:3,fw:5,ft:3.6,res:'0.3',fit:'riempi',zoom:1,ox:0,oy:0,con:1.1,bri:0,inv:false,mir:false,rep:1,hous:true,led:'strip',bd:25,bh:20,gd:6,cd:25,wall:2.4,tol:0.4,hole:6};

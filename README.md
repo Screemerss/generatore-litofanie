@@ -7,7 +7,7 @@ Gratis e open source, di **screemerssoftware**.
 
 **[▶ Usalo subito nel browser](https://screemerss.github.io/generatore-litofanie/)** · **[⬇ Scarica il programma per Windows](https://github.com/Screemerss/generatore-litofanie/releases/latest)**
 
-<!-- KOFI -->
+[![Sostienimi su Ko-fi](https://img.shields.io/badge/Ko--fi-Offrimi%20un%20caff%C3%A8-FF5E5B?logo=ko-fi&logoColor=white&style=for-the-badge)](https://ko-fi.com/screemerss)
 
 ## Cosa fa
 
@@ -63,7 +63,7 @@ La parte web è un solo file, `index.html`: funziona anche aprendolo da un serve
 
 Il Generatore di litofanie è gratis. Se ti è utile, puoi offrirmi un caffè: mi aiuta a continuare ad aggiungere forme e funzioni.
 
-<!-- KOFI -->
+[![Sostienimi su Ko-fi](https://img.shields.io/badge/Ko--fi-Offrimi%20un%20caff%C3%A8-FF5E5B?logo=ko-fi&logoColor=white&style=for-the-badge)](https://ko-fi.com/screemerss)
 
 ---
 
