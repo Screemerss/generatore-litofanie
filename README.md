@@ -19,6 +19,7 @@ Gratis e open source, di **screemerssoftware**.
 - **Più foto**: collage a griglia, foto in fila attorno alla lampada, oppure **puzzle con una foto per ogni pezzo**.
 - **Stampa veloce, normale o dettagliata**, con stima di tempo e grammi di PLA.
 - File **STL chiusi e senza errori**, pronti per lo slicer.
+- Interfaccia in **italiano e inglese** (si sceglie da sola in base al browser, oppure con il pulsante IT/EN).
 - Nel programma per Windows: pulsante **Apri in OrcaSlicer**, che installa anche il profilo di stampa adatto (pensato per Creality Ender-3 V3 SE, ugello 0,4).
 
 | Lampada con base LED | Puzzle con una foto per pezzo | Torta di compleanno |
@@ -69,6 +70,6 @@ Il Generatore di litofanie è gratis. Se ti è utile, puoi offrirmi un caffè: m
 
 ### English
 
-**Lithophane generator**: turn photos into 3D-printable lithophanes (16 shapes including hearts, stars, balloons, birthday cake, numbers, jigsaw puzzle and cylinder lamp), with a matching LED light box or base. Multiple photos as collage or one per puzzle piece, fast/normal/detailed print modes, watertight STL export. Interface in Italian. [Try it in your browser](https://screemerss.github.io/generatore-litofanie/) or download the Windows installer from Releases.
+**Lithophane generator**: turn photos into 3D-printable lithophanes (16 shapes including hearts, stars, balloons, birthday cake, numbers, jigsaw puzzle and cylinder lamp), with a matching LED light box or base. Multiple photos as collage or one per puzzle piece, fast/normal/detailed print modes, watertight STL export. Interface in English and Italian (switch with the IT/EN button). [Try it in your browser](https://screemerss.github.io/generatore-litofanie/) or download the Windows installer from Releases.
 
 Licenza: [MIT](LICENSE) · Componenti di terze parti: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)

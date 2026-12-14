@@ -1,6 +1,6 @@
 ﻿; Installatore del Generatore di litofanie (Inno Setup 6)
 #define NomeApp "Generatore di litofanie"
-#define VersioneApp "1.3"
+#define VersioneApp "1.4"
 
 [Setup]
 AppId={{9C4A7E21-5B3D-4F6A-8E12-4170FA41E001}

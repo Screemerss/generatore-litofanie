@@ -68,23 +68,28 @@ input[type=text]{width:100%;min-height:40px;font:600 16px Inter,sans-serif;backg
 .pre button{flex:1;min-height:40px;border:1px solid var(--line);border-radius:8px;background:var(--field);color:var(--ink);font:500 14px Inter,sans-serif;cursor:pointer}
 .pre button[aria-pressed=true]{border-color:var(--acc);background:var(--acc2);color:var(--acc)}
 .row.wide{grid-template-columns:minmax(0,1fr)}
-.kofi{margin-left:auto;align-self:center;display:inline-flex;align-items:center;min-height:40px;padding:0 16px;border-radius:20px;background:var(--acc);color:#fff;font:600 14px Inter,sans-serif;text-decoration:none}
+.langb{min-height:40px;min-width:48px;padding:0 12px;border-radius:20px;border:1px solid var(--line);background:var(--field);color:var(--ink);font:600 14px Inter,sans-serif;cursor:pointer;align-self:center}
+.hact{margin-left:auto;display:flex;gap:8px;align-items:center;align-self:center}
+.ask{margin:8px 0;padding:12px 14px;border-radius:10px;background:var(--acc2);border:1px solid var(--acc);font-size:14px}
+.ask p{margin:0 0 8px}.ask a{display:inline-flex;align-items:center;min-height:40px;padding:0 16px;border-radius:20px;background:var(--acc);color:#fff;font-weight:600;text-decoration:none}
+.kofi{display:inline-flex;align-items:center;min-height:40px;padding:0 16px;border-radius:20px;background:var(--acc);color:#fff;font:600 14px Inter,sans-serif;text-decoration:none}
 @media(max-width:860px){main{display:flex;flex-direction:column}#view{order:-1;height:62vh;flex:none}aside{border-right:0}}
 </style>
 </head>
 <body>
-<header><h1>Generatore di litofanie</h1><p>Foto → pannello traslucido da stampare in 3D, con alloggiamento per LED o lumino · di screemerssoftware</p><a id="kofi" class="kofi" target="_blank" rel="noopener" hidden>Sostieni il progetto su Ko-fi</a></header>
+<header><h1 id="h1">Generatore di litofanie</h1><p id="sub">Foto → pannello traslucido da stampare in 3D, con alloggiamento per LED o lumino · di screemerssoftware</p><div class="hact"><a id="kofi" class="kofi" target="_blank" rel="noopener" hidden>Sostieni il progetto su Ko-fi</a><button type="button" id="lang" class="langb" title="Lingua / Language">EN</button></div></header>
 <main>
 <aside>
-  <label id="drop" for="file"><img id="thumb" alt="Prima foto"><div><b>Aggiungi o trascina foto</b><span id="imgname">Immagine di esempio</span></div></label>
+  <label id="drop" for="file"><img id="thumb" alt="Prima foto"><div><b id="addt">Aggiungi o trascina foto</b><span id="imgname"></span></div></label>
   <input type="file" id="file" accept="image/*" multiple hidden>
   <div id="thumbs"></div>
-  <fieldset><legend>Forma</legend><div id="shapes"></div></fieldset>
+  <fieldset><legend id="lg-forma">Forma</legend><div id="shapes"></div></fieldset>
   <div id="fields"></div>
-  <fieldset><legend>Esporta</legend>
+  <fieldset><legend id="lg-esp">Esporta</legend>
     <button class="btn" id="ex-p">Scarica pannello (.stl)</button>
     <button class="btn sec" id="ex-b">Scarica alloggiamento luce (.stl)</button>
     <div id="msg" role="status"></div>
+    <div id="ask" class="ask" hidden></div>
     <ul class="tips" id="tips"></ul>
     <button class="btn sec" id="reset">Ripristina valori iniziali</button>
   </fieldset>
@@ -103,6 +108,19 @@ input[type=text]{width:100%;min-height:40px;font:600 16px Inter,sans-serif;backg
 <script>
 {
 const $=id=>document.getElementById(id);
+// lingua: quella scelta con il pulsante, altrimenti quella del browser (italiano o inglese)
+const LANG=(()=>{try{const v=localStorage.getItem('litofanie.lang');if(v==='it'||v==='en')return v;}catch(e){}return /^it/i.test(navigator.language||'')?'it':'en';})();
+const L=(it,en)=>LANG==='en'?en:it;
+const NUM=x=>LANG==='en'?String(x).replace(',','.'):x;
+document.documentElement.lang=LANG;
+$('lang').textContent=L('EN','IT');$('lang').setAttribute('aria-label',L('Switch to English','Passa all\'italiano'));
+$('lang').onclick=()=>{try{localStorage.setItem('litofanie.lang',L('en','it'));}catch(e){}location.reload();};
+if(LANG==='en'){document.title='Lithophane Generator';$('h1').textContent='Lithophane Generator';
+ $('sub').textContent='Photo → translucent panel to 3D print, with a housing for an LED or tea light · by screemerssoftware';
+ $('kofi').textContent='Support the project on Ko-fi';$('addt').textContent='Add or drop photos';$('thumb').alt='First photo';
+ $('lg-forma').textContent='Shape';$('lg-esp').textContent='Export';$('ex-p').textContent='Download panel (.stl)';
+ $('ex-b').textContent='Download light housing (.stl)';$('reset').textContent='Reset to defaults';
+ $('t-light').textContent='Simulate light on';$('t-exp').textContent='Exploded view';$('stats').textContent='Preparing the preview…';}
 // pagina Ko-fi dell'autore (solo il nome dopo ko-fi.com/); vuota = pulsante nascosto
 const KOFI='screemerss';
 if(KOFI){const a=$('kofi');a.href='https://ko-fi.com/'+KOFI;a.hidden=false;
@@ -113,22 +131,22 @@ try{Object.assign(P,JSON.parse(localStorage.getItem('litofanie.v1')||'{}'))}catc
 const store=()=>{try{localStorage.setItem('litofanie.v1',JSON.stringify(P))}catch(e){}};
 
 const SHAPES=[
- ['rett','Rettangolo','<rect x="3" y="6" width="22" height="16" rx="2"/>'],
- ['cerchio','Cerchio','<circle cx="14" cy="14" r="10"/>'],
- ['ovale','Ovale','<ellipse cx="14" cy="14" rx="8" ry="11"/>'],
- ['cuore','Cuore','<path d="M14 24 4 14a5.5 5.5 0 0 1 10-7 5.5 5.5 0 0 1 10 7z"/>'],
- ['esagono','Esagono','<path d="M8 5h12l6 9-6 9H8L2 14z"/>'],
- ['arco','Curva','<path d="M3 20c5-6 17-6 22 0M3 20V8c5-6 17-6 22 0v12"/>'],
- ['cil','Lampada','<ellipse cx="14" cy="6" rx="8" ry="3"/><path d="M6 6v16c0 4 16 4 16 0V6"/>'],
- ['stella','Stella','<path d="M14 3l3.2 6.6 7.3 1-5.3 5.1 1.3 7.2L14 19.5l-6.5 3.4 1.3-7.2-5.3-5.1 7.3-1z"/>'],
- ['palloncino','Palloncino','<ellipse cx="14" cy="11" rx="7" ry="8.5"/><path d="M14 19.5l-1.8 2.5h3.6zM14 22c-2 2 2 3 0 5"/>'],
- ['palloncini','Palloncini','<circle cx="8.5" cy="11" r="5"/><circle cx="19.5" cy="11" r="5"/><circle cx="14" cy="7" r="5"/><path d="M8.5 16 14 25l5.5-9M14 12v13"/>'],
- ['torta','Torta','<rect x="4" y="16" width="20" height="8" rx="1.5"/><rect x="7" y="11" width="14" height="5" rx="1"/><path d="M10 11V7.5M14 11V7.5M18 11V7.5M10 4.5v.5M14 4.5v.5M18 4.5v.5"/>'],
- ['numero','Numero','<text x="14" y="20" text-anchor="middle" font-size="13" font-weight="900" fill="currentColor" stroke="none" font-family="Arial Black,Arial,sans-serif">18</text>'],
- ['nuvola','Nuvola','<path d="M8 22h13a5 5 0 0 0 0-10 7 7 0 0 0-13-1 5.5 5.5 0 0 0 0 11z"/>'],
- ['luna','Luna','<path d="M18 4a10 10 0 1 0 6 16A8 8 0 0 1 18 4z"/>'],
- ['fiore','Fiore','<circle cx="14" cy="8" r="4"/><circle cx="19.7" cy="12.2" r="4"/><circle cx="17.5" cy="19" r="4"/><circle cx="10.5" cy="19" r="4"/><circle cx="8.3" cy="12.2" r="4"/><circle cx="14" cy="14" r="2.5"/>'],
- ['puzzle','Puzzle','<path d="M4 4h8v3a2 2 0 1 0 4 0V4h8v8h-3a2 2 0 1 0 0 4h3v8H4z"/>']
+ ['rett',L('Rettangolo','Rectangle'),'<rect x="3" y="6" width="22" height="16" rx="2"/>'],
+ ['cerchio',L('Cerchio','Circle'),'<circle cx="14" cy="14" r="10"/>'],
+ ['ovale',L('Ovale','Oval'),'<ellipse cx="14" cy="14" rx="8" ry="11"/>'],
+ ['cuore',L('Cuore','Heart'),'<path d="M14 24 4 14a5.5 5.5 0 0 1 10-7 5.5 5.5 0 0 1 10 7z"/>'],
+ ['esagono',L('Esagono','Hexagon'),'<path d="M8 5h12l6 9-6 9H8L2 14z"/>'],
+ ['arco',L('Curva','Curved'),'<path d="M3 20c5-6 17-6 22 0M3 20V8c5-6 17-6 22 0v12"/>'],
+ ['cil',L('Lampada','Lamp'),'<ellipse cx="14" cy="6" rx="8" ry="3"/><path d="M6 6v16c0 4 16 4 16 0V6"/>'],
+ ['stella',L('Stella','Star'),'<path d="M14 3l3.2 6.6 7.3 1-5.3 5.1 1.3 7.2L14 19.5l-6.5 3.4 1.3-7.2-5.3-5.1 7.3-1z"/>'],
+ ['palloncino',L('Palloncino','Balloon'),'<ellipse cx="14" cy="11" rx="7" ry="8.5"/><path d="M14 19.5l-1.8 2.5h3.6zM14 22c-2 2 2 3 0 5"/>'],
+ ['palloncini',L('Palloncini','Balloons'),'<circle cx="8.5" cy="11" r="5"/><circle cx="19.5" cy="11" r="5"/><circle cx="14" cy="7" r="5"/><path d="M8.5 16 14 25l5.5-9M14 12v13"/>'],
+ ['torta',L('Torta','Cake'),'<rect x="4" y="16" width="20" height="8" rx="1.5"/><rect x="7" y="11" width="14" height="5" rx="1"/><path d="M10 11V7.5M14 11V7.5M18 11V7.5M10 4.5v.5M14 4.5v.5M18 4.5v.5"/>'],
+ ['numero',L('Numero','Number'),'<text x="14" y="20" text-anchor="middle" font-size="13" font-weight="900" fill="currentColor" stroke="none" font-family="Arial Black,Arial,sans-serif">18</text>'],
+ ['nuvola',L('Nuvola','Cloud'),'<path d="M8 22h13a5 5 0 0 0 0-10 7 7 0 0 0-13-1 5.5 5.5 0 0 0 0 11z"/>'],
+ ['luna',L('Luna','Moon'),'<path d="M18 4a10 10 0 1 0 6 16A8 8 0 0 1 18 4z"/>'],
+ ['fiore',L('Fiore','Flower'),'<circle cx="14" cy="8" r="4"/><circle cx="19.7" cy="12.2" r="4"/><circle cx="17.5" cy="19" r="4"/><circle cx="10.5" cy="19" r="4"/><circle cx="8.3" cy="12.2" r="4"/><circle cx="14" cy="14" r="2.5"/>'],
+ ['puzzle',L('Puzzle','Puzzle'),'<path d="M4 4h8v3a2 2 0 1 0 4 0V4h8v8h-3a2 2 0 1 0 0 4h3v8H4z"/>']
 ];
 const RASTER=['stella','palloncino','palloncini','torta','numero','nuvola','luna','fiore'];
 const RATIO={stella:1,palloncino:1.35,palloncini:1.1,torta:0.95,numero:0.72,nuvola:0.68,luna:1,fiore:1,puzzle:0.75,rett:0.75,ovale:1.3,cuore:0.92,esagono:0.87};
@@ -136,55 +154,56 @@ const PRESET={
  veloce:{tmin:0.6,tmax:2.2,ft:2.6,fw:3,res:'0.4',wall:1.6,bd:18,bh:14,gd:4},
  normale:{tmin:0.8,tmax:3,ft:3.6,fw:5,res:'0.3',wall:2.4,bd:25,bh:20,gd:6},
  dettagliata:{tmin:0.8,tmax:3.2,ft:3.8,fw:5,res:'0.2',wall:2.4,bd:25,bh:20,gd:6}};
-const MODE={veloce:{layer:'0,20',flowP:9,flowB:12,txt:'Veloce: pannello più sottile (0,6–2,2 mm), cornice e pareti leggere, layer 0,20 mm. Circa metà del tempo, con un contrasto un po\' minore.'},
- normale:{layer:'0,16',flowP:5,flowB:9,txt:'Normale: buon equilibrio tra dettaglio e tempo, layer 0,16 mm.'},
- dettagliata:{layer:'0,12',flowP:3,flowB:7,txt:'Dettagliata: massimo dettaglio per foto con volti e scritte piccole, layer 0,12 mm. Lenta.'}};
+const MODE={veloce:{layer:'0,20',flowP:9,flowB:12,txt:L('Veloce: pannello più sottile (0,6–2,2 mm), cornice e pareti leggere, layer 0,20 mm. Circa metà del tempo, con un contrasto un po\' minore.','Fast: thinner panel (0.6–2.2 mm), light frame and walls, 0.20 mm layers. About half the time, with slightly less contrast.')},
+ normale:{layer:'0,16',flowP:5,flowB:9,txt:L('Normale: buon equilibrio tra dettaglio e tempo, layer 0,16 mm.','Normal: good balance between detail and time, 0.16 mm layers.')},
+ dettagliata:{layer:'0,12',flowP:3,flowB:7,txt:L('Dettagliata: massimo dettaglio per foto con volti e scritte piccole, layer 0,12 mm. Lenta.','Detailed: maximum detail for faces and small text, 0.12 mm layers. Slow.')}};
 const polar=()=>P.shape==='arco'||P.shape==='cil';
 const F=[
- ['Stampa','qual','Tipo di stampa','s',[['veloce','Veloce'],['normale','Normale'],['dettagliata','Dettagliata']]],
- ['Misure','size','Misura rapida','b',[['60','Mini'],['100','Media'],['150','Grande']]],
- ['Misure','txt','Numero o lettere (max 3)','t',3,0,0,'',p=>p.shape==='numero'],
- ['Misure','np',p=>p.shape==='fiore'?'Petali':'Punte della stella','n',4,8,1,'',p=>p.shape==='stella'||p.shape==='fiore'],
- ['Misure','pc','Pezzi in orizzontale','n',2,6,1,'',p=>p.shape==='puzzle'],
- ['Misure','pr','Pezzi in verticale','n',1,5,1,'',p=>p.shape==='puzzle'],
- ['Misure','pz','Foto nei pezzi','s',[['ogni','Una foto per ogni pezzo'],['divisa','Una foto divisa tra i pezzi']],0,0,'',p=>p.shape==='puzzle'],
- ['Misure','pg','Gioco tra i pezzi','n',0.05,0.8,0.05,'mm',p=>p.shape==='puzzle'],
- ['Misure','W',p=>p.shape==='cerchio'?'Diametro':p.shape==='arco'?'Larghezza (sviluppo)':'Larghezza','n',30,220,1,'mm',p=>p.shape!=='cil'],
- ['Misure','H','Altezza','n',30,240,1,'mm',p=>p.shape!=='cerchio'],
- ['Misure','rc','Raggio degli angoli','n',0,30,1,'mm',p=>p.shape==='rett'],
- ['Misure','R','Raggio della curva','n',40,200,1,'mm',p=>p.shape==='arco'],
- ['Misure','Dc','Diametro esterno','n',40,200,1,'mm',p=>p.shape==='cil'],
- ['Spessori','tmin','Spessore minimo (zone chiare)','n',0.4,2,0.1,'mm'],
- ['Spessori','tmax','Spessore massimo (zone scure)','n',1.5,6,0.1,'mm'],
- ['Spessori','fw','Larghezza cornice','n',0,15,0.5,'mm'],
- ['Spessori','ft','Spessore cornice','n',1.5,8,0.1,'mm'],
- ['Spessori','res','Dettaglio del file','s',[['0.4','Bozza (file leggero)'],['0.3','Normale'],['0.2','Alto (file pesante)']]],
- ['Immagine','lay','Con più foto','s',[['collage','Collage: una foto per riquadro'],['una','Usa solo la prima foto']],0,0,'',p=>p.shape!=='puzzle'],
- ['Immagine','fit','Adatta immagine','s',[['riempi','Riempi (ritaglia)'],['contieni','Contieni (bordi chiari)'],['allunga','Allunga']]],
+ ['Stampa','qual',L('Tipo di stampa','Print type'),'s',[['veloce',L('Veloce','Fast')],['normale',L('Normale','Normal')],['dettagliata',L('Dettagliata','Detailed')]]],
+ ['Misure','size',L('Misura rapida','Quick size'),'b',[['60','Mini'],['100',L('Media','Medium')],['150',L('Grande','Large')]]],
+ ['Misure','txt',L('Numero o lettere (max 3)','Number or letters (max 3)'),'t',3,0,0,'',p=>p.shape==='numero'],
+ ['Misure','np',p=>p.shape==='fiore'?L('Petali','Petals'):L('Punte della stella','Star points'),'n',4,8,1,'',p=>p.shape==='stella'||p.shape==='fiore'],
+ ['Misure','pc',L('Pezzi in orizzontale','Pieces across'),'n',2,6,1,'',p=>p.shape==='puzzle'],
+ ['Misure','pr',L('Pezzi in verticale','Pieces down'),'n',1,5,1,'',p=>p.shape==='puzzle'],
+ ['Misure','pz',L('Foto nei pezzi','Photos in pieces'),'s',[['ogni',L('Una foto per ogni pezzo','One photo per piece')],['divisa',L('Una foto divisa tra i pezzi','One photo split across pieces')]],0,0,'',p=>p.shape==='puzzle'],
+ ['Misure','pg',L('Gioco tra i pezzi','Gap between pieces'),'n',0.05,0.8,0.05,'mm',p=>p.shape==='puzzle'],
+ ['Misure','W',p=>p.shape==='cerchio'?L('Diametro','Diameter'):p.shape==='arco'?L('Larghezza (sviluppo)','Width (unrolled)'):L('Larghezza','Width'),'n',30,220,1,'mm',p=>p.shape!=='cil'],
+ ['Misure','H',L('Altezza','Height'),'n',30,240,1,'mm',p=>p.shape!=='cerchio'],
+ ['Misure','rc',L('Raggio degli angoli','Corner radius'),'n',0,30,1,'mm',p=>p.shape==='rett'],
+ ['Misure','R',L('Raggio della curva','Curve radius'),'n',40,200,1,'mm',p=>p.shape==='arco'],
+ ['Misure','Dc',L('Diametro esterno','Outer diameter'),'n',40,200,1,'mm',p=>p.shape==='cil'],
+ ['Spessori','tmin',L('Spessore minimo (zone chiare)','Minimum thickness (light areas)'),'n',0.4,2,0.1,'mm'],
+ ['Spessori','tmax',L('Spessore massimo (zone scure)','Maximum thickness (dark areas)'),'n',1.5,6,0.1,'mm'],
+ ['Spessori','fw',L('Larghezza cornice','Frame width'),'n',0,15,0.5,'mm'],
+ ['Spessori','ft',L('Spessore cornice','Frame thickness'),'n',1.5,8,0.1,'mm'],
+ ['Spessori','res',L('Dettaglio del file','File detail'),'s',[['0.4',L('Bozza (file leggero)','Draft (small file)')],['0.3',L('Normale','Normal')],['0.2',L('Alto (file pesante)','High (large file)')]]],
+ ['Immagine','lay',L('Con più foto','With several photos'),'s',[['collage',L('Collage: una foto per riquadro','Collage: one photo per tile')],['una',L('Usa solo la prima foto','Use only the first photo')]],0,0,'',p=>p.shape!=='puzzle'],
+ ['Immagine','fit',L('Adatta immagine','Fit image'),'s',[['riempi',L('Riempi (ritaglia)','Fill (crop)')],['contieni',L('Contieni (bordi chiari)','Contain (light edges)')],['allunga',L('Allunga','Stretch')]]],
  ['Immagine','zoom','Zoom','r',0.5,3,0.05],
- ['Immagine','ox','Sposta orizzontale','r',-0.5,0.5,0.01],
- ['Immagine','oy','Sposta verticale','r',-0.5,0.5,0.01],
- ['Immagine','con','Contrasto','r',0.5,2,0.05],
- ['Immagine','bri','Luminosità','r',-0.4,0.4,0.01],
- ['Immagine','rep','Ripetizioni attorno','n',1,6,1,'',p=>p.shape==='cil'],
- ['Immagine','inv','Inverti (negativo)','c'],
- ['Immagine','mir','Specchia','c'],
- ['Luce','hous','Crea alloggiamento per la luce','c'],
- ['Luce','led','Sorgente di luce','s',[['strip','Striscia LED'],['puck','LED tondo a batteria'],['tea','Lumino tea-light (Ø 39 mm)']],0,0,'',p=>p.hous],
- ['Luce','bd','Profondità della scatola','n',15,60,1,'mm',p=>p.hous&&!polar()],
- ['Luce','bh','Altezza della base','n',10,50,1,'mm',p=>p.hous&&polar()],
- ['Luce','gd','Profondità scanalatura','n',3,15,0.5,'mm',p=>p.hous&&polar()],
- ['Luce','cd','Profondità vano LED','n',12,60,1,'mm',p=>p.hous&&P.shape==='arco'],
- ['Luce','wall','Spessore pareti','n',1.2,5,0.1,'mm',p=>p.hous],
- ['Luce','tol','Gioco d\'incastro','n',0.1,1,0.05,'mm',p=>p.hous],
- ['Luce','hole','Foro per il cavo Ø (0 = nessuno)','n',0,12,0.5,'mm',p=>p.hous]
+ ['Immagine','ox',L('Sposta orizzontale','Move horizontally'),'r',-0.5,0.5,0.01],
+ ['Immagine','oy',L('Sposta verticale','Move vertically'),'r',-0.5,0.5,0.01],
+ ['Immagine','con',L('Contrasto','Contrast'),'r',0.5,2,0.05],
+ ['Immagine','bri',L('Luminosità','Brightness'),'r',-0.4,0.4,0.01],
+ ['Immagine','rep',L('Ripetizioni attorno','Repeats around'),'n',1,6,1,'',p=>p.shape==='cil'],
+ ['Immagine','inv',L('Inverti (negativo)','Invert (negative)'),'c'],
+ ['Immagine','mir',L('Specchia','Mirror'),'c'],
+ ['Luce','hous',L('Crea alloggiamento per la luce','Create light housing'),'c'],
+ ['Luce','led',L('Sorgente di luce','Light source'),'s',[['strip',L('Striscia LED','LED strip')],['puck',L('LED tondo a batteria','Battery puck light')],['tea',L('Lumino tea-light (Ø 39 mm)','Tea light (Ø 39 mm)')]],0,0,'',p=>p.hous],
+ ['Luce','bd',L('Profondità della scatola','Box depth'),'n',15,60,1,'mm',p=>p.hous&&!polar()],
+ ['Luce','bh',L('Altezza della base','Base height'),'n',10,50,1,'mm',p=>p.hous&&polar()],
+ ['Luce','gd',L('Profondità scanalatura','Groove depth'),'n',3,15,0.5,'mm',p=>p.hous&&polar()],
+ ['Luce','cd',L('Profondità vano LED','LED chamber depth'),'n',12,60,1,'mm',p=>p.hous&&P.shape==='arco'],
+ ['Luce','wall',L('Spessore pareti','Wall thickness'),'n',1.2,5,0.1,'mm',p=>p.hous],
+ ['Luce','tol',L('Gioco d\'incastro','Fit clearance'),'n',0.1,1,0.05,'mm',p=>p.hous],
+ ['Luce','hole',L('Foro per il cavo Ø (0 = nessuno)','Cable hole Ø (0 = none)'),'n',0,12,0.5,'mm',p=>p.hous]
 ];
-const HINT={Stampa:'',Luce:'Pannelli piani: scatola luminosa in cui il pannello si incastra davanti, con piede piatto per stare in piedi. Curva e lampada: base con scanalatura e vano per la luce, cavo che esce da un canale sotto. Puzzle: dietro i tagli la scatola ha delle nervature che sostengono i pezzi.'};
+const HINT={Stampa:'',Luce:L('Pannelli piani: scatola luminosa in cui il pannello si incastra davanti, con piede piatto per stare in piedi. Curva e lampada: base con scanalatura e vano per la luce, cavo che esce da un canale sotto. Puzzle: dietro i tagli la scatola ha delle nervature che sostengono i pezzi.','Flat panels: light box with the panel slotted in front and a flat foot to stand on. Curved panel and lamp: base with a groove and a light chamber, cable out through a channel underneath. Puzzle: the box has ribs behind the cuts to hold the pieces.')};
 
 // ---------- UI ----------
 $('shapes').innerHTML=SHAPES.map(([k,l,s])=>`<button type="button" data-s="${k}" aria-pressed="${P.shape===k}"><svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">${s}</svg>${l}</button>`).join('');
 const groups=[...new Set(F.map(f=>f[0]))];
-$('fields').innerHTML=groups.map(g=>`<fieldset><legend>${g}</legend>${g in HINT?`<p class="hint" id="hint-${g}">${HINT[g]}</p>`:''}${F.filter(f=>f[0]===g).map(f=>{
+const GN={Stampa:L('Stampa','Print'),Misure:L('Misure','Size'),Spessori:L('Spessori','Thickness'),Immagine:L('Immagine','Image'),Luce:L('Luce','Light')};
+$('fields').innerHTML=groups.map(g=>`<fieldset><legend>${GN[g]||g}</legend>${g in HINT?`<p class="hint" id="hint-${g}">${HINT[g]}</p>`:''}${F.filter(f=>f[0]===g).map(f=>{
  const [,k,,t,a,b,s,u]=f,id='f-'+k;
  if(t==='b')return `<div class="row wide" data-k="${k}"><label for="${id}"></label><div class="pre" id="${id}">${a.map(o=>`<button type="button" data-v="${o[0]}">${o[1]}</button>`).join('')}</div></div>`;
  if(t==='t')return `<div class="row" data-k="${k}"><label for="${id}"></label><input type="text" id="${id}" maxlength="${a}" autocomplete="off"></div>`;
@@ -204,11 +223,15 @@ function syncUI(){
  for(const b of $('shapes').children)b.setAttribute('aria-pressed',b.dataset.s===P.shape);
  $('ex-b').hidden=!P.hous;
  const M=MODE[P.qual]||MODE.normale;$('hint-Stampa').textContent=M.txt;
- $('tips').innerHTML=[`PLA bianco, riempimento 100% per il pannello, layer ${M.layer} mm.`,
+ $('tips').innerHTML=(LANG==='en'?[`White PLA, 100% infill for the panel, ${NUM(M.layer)} mm layers.`,
+  'Flat panels: print standing on the long edge, resting on the frame, with a brim; flat on the bed is faster but less sharp.',
+  'Lamp and curved panel: print upright as they come out of the file, no supports.',
+  'Housing: 15% infill, 0.20 mm layers, prints fast.',
+  'Use warm white LEDs; strips stick to the inner walls, the cable goes through the hole.']:[`PLA bianco, riempimento 100% per il pannello, layer ${M.layer} mm.`,
   'Pannelli piani: in verticale (sul lato lungo) con la cornice come appoggio e un brim; in piano sono più veloci ma meno nitidi.',
   'Lampada e pannello curvo: in piedi come escono dal file, senza supporti.',
   'Alloggiamento: riempimento 15%, layer 0,20 mm, si stampa veloce.',
-  'Usa LED bianco caldo; le strisce si incollano sulle pareti interne, il cavo passa dal foro.'].map(t=>`<li>${t}</li>`).join('');
+  'Usa LED bianco caldo; le strisce si incollano sulle pareti interne, il cavo passa dal foro.']).map(t=>`<li>${t}</li>`).join('');
 }
 for(const f of F){const [,k,,t,a,b]=f,el=$('f-'+k);
  if(t==='b'){el.addEventListener('click',e=>{const x=e.target.closest('button');if(!x)return;const v=+x.dataset.v;
@@ -237,12 +260,12 @@ function mkImg(c,name){
 }
 function renderThumbs(){
  $('thumb').src=IMGS[0].thumb;
- $('imgname').textContent=SAMPLE?'Immagine di esempio: aggiungi le tue foto (anche più di una)':IMGS.length===1?IMGS[0].name:IMGS.length+' foto, in quest\'ordine';
- $('thumbs').innerHTML=SAMPLE?'':IMGS.map((m,i)=>`<div class="th"><img src="${m.thumb}" alt="Foto ${i+1}"><span>${i+1}</span><button type="button" data-i="${i}" aria-label="Togli la foto ${i+1}">×</button></div>`).join('');
+ $('imgname').textContent=SAMPLE?L('Immagine di esempio: aggiungi le tue foto (anche più di una)','Sample image: add your photos (one or more)'):IMGS.length===1?IMGS[0].name:IMGS.length+L(' foto, in quest\'ordine',' photos, in this order');
+ $('thumbs').innerHTML=SAMPLE?'':IMGS.map((m,i)=>`<div class="th"><img src="${m.thumb}" alt="${L('Foto','Photo')} ${i+1}"><span>${i+1}</span><button type="button" data-i="${i}" aria-label="${L('Togli la foto','Remove photo')} ${i+1}">×</button></div>`).join('');
 }
 function loadCanvas(c,name){
  if(SAMPLE){IMGS=[];SAMPLE=false;}
- if(IMGS.length>=MAXI){msg('Massimo '+MAXI+' foto.');return;}
+ if(IMGS.length>=MAXI){msg(L('Massimo '+MAXI+' foto.','Up to '+MAXI+' photos.'));return;}
  IMGS.push(mkImg(c,name));renderThumbs();
 }
 $('thumbs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;IMGS.splice(+b.dataset.i,1);if(!IMGS.length)sample();else renderThumbs();schedule(true);});
@@ -256,11 +279,11 @@ function sample(){
  x.fillStyle='#07090d';for(let i=0;i<9;i++){const tx=40+i*95+(i%3)*14,ty=560,th=90+(i*37)%60;x.beginPath();x.moveTo(tx,ty-th);x.lineTo(tx-22,ty);x.lineTo(tx+22,ty);x.fill();}
  x.fillRect(0,555,800,45);
  x.fillStyle='rgba(255,255,255,.85)';for(let i=0;i<70;i++){const sx=(i*197)%800,sy=(i*83)%300;if(Math.hypot(sx-560,sy-170)>90)x.fillRect(sx,sy,2,2);}
- IMGS=[mkImg(c,'Immagine di esempio')];SAMPLE=true;renderThumbs();
+ IMGS=[mkImg(c,L('Immagine di esempio','Sample image'))];SAMPLE=true;renderThumbs();
 }
 function readFile(f){return new Promise(res=>{if(!f||!f.type.startsWith('image/'))return res();const u=URL.createObjectURL(f),im=new Image();
  im.onload=()=>{const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;c.getContext('2d').drawImage(im,0,0);loadCanvas(c,f.name);URL.revokeObjectURL(u);res();};
- im.onerror=()=>{msg('Immagine non leggibile: '+f.name);res();};im.src=u;});}
+ im.onerror=()=>{msg(L('Immagine non leggibile: ','Cannot read image: ')+f.name);res();};im.src=u;});}
 async function useFiles(list){for(const f of list)await readFile(f);schedule(true);}
 $('file').onchange=e=>{useFiles([...e.target.files]);e.target.value='';};
 const dr=$('drop');
@@ -415,18 +438,18 @@ function grid(x0,x1,y0,y1,res,wrap){const nu=Math.max(2,Math.ceil((x1-x0)/res)),
 function model(res,which){
  const out={warn:[],panel:null,base:null,place:null};const W=out.warn;
  const fw=P.fw,ft=P.ft,tol=P.tol,w=P.wall,hr=P.hole/2,bres=Math.max(0.3,Math.min(res*1.25,0.5));
- if(P.tmin<0.6)W.push('Spessore minimo sotto 0,6 mm: rischio di buchi nelle zone chiare.');
- if(P.tmax-P.tmin<1.5)W.push('Poca differenza tra minimo e massimo: l\'immagine sarà poco contrastata (consigliato almeno 2 mm).');
- if(ft<P.tmax)W.push('La cornice è più sottile della parte più scura: alzala almeno a '+P.tmax.toFixed(1)+' mm.');
+ if(P.tmin<0.6)W.push(LANG==='en'?'Minimum thickness below 0.6 mm: light areas may get holes.':'Spessore minimo sotto 0,6 mm: rischio di buchi nelle zone chiare.');
+ if(P.tmax-P.tmin<1.5)W.push(LANG==='en'?'Little difference between minimum and maximum: the image will look flat (2 mm or more recommended).':'Poca differenza tra minimo e massimo: l\'immagine sarà poco contrastata (consigliato almeno 2 mm).');
+ if(ft<P.tmax)W.push(LANG==='en'?'The frame is thinner than the darkest area: raise it to at least '+P.tmax.toFixed(1)+' mm.':'La cornice è più sottile della parte più scura: alzala almeno a '+P.tmax.toFixed(1)+' mm.');
  if(!polar()){
   const S=shapeSDF(),rx0=S.x0+fw,ry0=S.y0+fw,rw=S.x1-S.x0-2*fw,rh=S.y1-S.y0-2*fw;
-  if(rw<10||rh<10){W.push('Cornice troppo larga per questa misura.');}
-  if(!S.puz&&P.lay==='collage'&&IMGS.length>1){const Y=setLayout(Math.max(rw,1),Math.max(rh,1));if(Math.min(Y.cw,Y.ch)<20)W.push('Riquadri del collage piccoli (sotto 20 mm): ingrandisci la forma o usa meno foto.');}
+  if(rw<10||rh<10){W.push(LANG==='en'?'Frame too wide for this size.':'Cornice troppo larga per questa misura.');}
+  if(!S.puz&&P.lay==='collage'&&IMGS.length>1){const Y=setLayout(Math.max(rw,1),Math.max(rh,1));if(Math.min(Y.cw,Y.ch)<20)W.push(LANG==='en'?'Collage tiles are small (under 20 mm): make the shape bigger or use fewer photos.':'Riquadri del collage piccoli (sotto 20 mm): ingrandisci la forma o usa meno foto.');}
   const Z=S.puz;
   if(Z){const rim=1.2,g2=P.pg/2;
    if(P.pz==='ogni')setLayout(Z.cw,Z.ch,{cells:[Z.pc,Z.pr]});else setLayout(Math.max(rw,1),Math.max(rh,1),{single:true});
-   if(Math.min(Z.cw,Z.ch)<25)W.push('Pezzi del puzzle piccoli (sotto 25 mm): aumenta la misura o riduci i pezzi.');
-   if(P.pz==='ogni'&&IMGS.length<Z.pc*Z.pr&&!SAMPLE)W.push(`Il puzzle ha ${Z.pc*Z.pr} pezzi e hai ${IMGS.length} foto: alcune foto si ripetono.`);
+   if(Math.min(Z.cw,Z.ch)<25)W.push(LANG==='en'?'Puzzle pieces are small (under 25 mm): increase the size or use fewer pieces.':'Pezzi del puzzle piccoli (sotto 25 mm): aumenta la misura o riduci i pezzi.');
+   if(P.pz==='ogni'&&IMGS.length<Z.pc*Z.pr&&!SAMPLE)W.push(LANG==='en'?`The puzzle has ${Z.pc*Z.pr} pieces and you have ${IMGS.length} photos: some photos repeat.`:`Il puzzle ha ${Z.pc*Z.pr} pezzi e hai ${IMGS.length} foto: alcune foto si ripetono.`);
    if(which!=='b')out.panel=build((x,y)=>{const d=S.d(x,y);if(d>0)return null;const id=Z.own(x,y),db=Z.dB(x,y);if(db<g2)return null;
     if(d>-fw||db<g2+rim)return[0,ft,id];
     if(P.pz==='ogni'){const i=id%Z.pc,j=(id/Z.pc)|0;return[0,thick((x-Z.x0-i*Z.cw)/Z.cw,(y-Z.y0-j*Z.ch)/Z.ch,(Z.pr-1-j)*Z.pc+i),id];}
@@ -437,10 +460,10 @@ function model(res,which){
   }
   if(P.hous){
    const D=P.bd,ext=tol+w,ledge=Math.min(3,Math.max(1.2,fw-1)),back=2,fwid=(S.x1-S.x0)*0.45,ftop=S.y0+0.3*(S.y1-S.y0);
-   if(fw<2.5)W.push('Con la scatola luminosa serve una cornice di almeno 2,5 mm per appoggiare il pannello.');
-   if(D-ft-back<8)W.push('Scatola poco profonda: lo spazio per la luce è solo '+(D-ft-back).toFixed(0)+' mm.');
-   if(P.led==='tea')W.push('Nella scatola verticale il lumino non sta dritto: meglio striscia LED o LED tondo incollato sul fondo.');
-   if(P.led==='puck'&&D-ft-back<12)W.push('Per un LED tondo servono almeno 12 mm di vano: aumenta la profondità della scatola.');
+   if(fw<2.5)W.push(LANG==='en'?'The light box needs a frame of at least 2.5 mm for the panel to rest on.':'Con la scatola luminosa serve una cornice di almeno 2,5 mm per appoggiare il pannello.');
+   if(D-ft-back<8)W.push(LANG==='en'?'Shallow box: only '+(D-ft-back).toFixed(0)+' mm of room for the light.':'Scatola poco profonda: lo spazio per la luce è solo '+(D-ft-back).toFixed(0)+' mm.');
+   if(P.led==='tea')W.push(LANG==='en'?'A tea light will not stand upright in this box: use an LED strip or a puck light stuck to the back.':'Nella scatola verticale il lumino non sta dritto: meglio striscia LED o LED tondo incollato sul fondo.');
+   if(P.led==='puck'&&D-ft-back<12)W.push(LANG==='en'?'A puck light needs at least 12 mm of room: increase the box depth.':'Per un LED tondo servono almeno 12 mm di vano: aumenta la profondità della scatola.');
    let hy=null;if(hr>0)for(let y=S.y0;y<S.y1;y+=0.5)if(S.d(0,y)<-(ledge+hr+3)){hy=y;break;}
    if(which!=='p')out.base=build((x,y)=>{const d=S.d(x,y),inF=S.foot&&Math.abs(x)<=fwid/2&&y<=ftop;
     if(d>ext&&!inF)return null;if(hy!==null&&x*x+(y-hy)**2<hr*hr)return null;
@@ -452,29 +475,29 @@ function model(res,which){
   }else out.place={z:0,dx:0,flat:true};
  }else{
   const cyl=P.shape==='cil',H=P.H;let R,L;
-  if(cyl){R=P.Dc/2-ft;L=2*Math.PI*R;}else{R=P.R;L=P.W;if(L/R>4.7){L=4.7*R;W.push('Curva oltre 270°: larghezza ridotta a '+L.toFixed(0)+' mm.');}}
+  if(cyl){R=P.Dc/2-ft;L=2*Math.PI*R;}else{R=P.R;L=P.W;if(L/R>4.7){L=4.7*R;W.push(LANG==='en'?'Curve over 270°: width reduced to '+L.toFixed(0)+' mm.':'Curva oltre 270°: larghezza ridotta a '+L.toFixed(0)+' mm.');}}
   const gd=P.hous?Math.min(P.gd,P.bh-3):0,rimB=P.hous?gd+Math.max(fw,2):fw,side=cyl?0:fw;
   const multi=P.lay==='collage'&&IMGS.length>1,rw=(L-2*side)/(cyl&&!multi?P.rep:1),rh=H-rimB-fw;
-  if(rh<15)W.push('Altezza troppo bassa per immagine, cornici e scanalatura.');
+  if(rh<15)W.push(LANG==='en'?'Height too low for image, frames and groove.':'Altezza troppo bassa per immagine, cornici e scanalatura.');
   setLayout(multi?L-2*side:rw,Math.max(rh,1),{row:true,wrap:cyl});
-  if(multi&&LAY.cw<25)W.push('Troppe foto per questa larghezza: ogni foto è larga solo '+LAY.cw.toFixed(0)+' mm.');
+  if(multi&&LAY.cw<25)W.push(LANG==='en'?'Too many photos for this width: each photo is only '+LAY.cw.toFixed(0)+' mm wide.':'Troppe foto per questa larghezza: ogni foto è larga solo '+LAY.cw.toFixed(0)+' mm.');
   const a0=cyl?Math.PI/2:-Math.PI/2-L/(2*R);
   const pmap=(u,v,h,o)=>{const a=u/R+a0,r=R+h;o[0]=r*Math.cos(a);o[1]=r*Math.sin(a);o[2]=v;};
   if(which!=='b')out.panel=build((u,v)=>{if(v<rimB||v>H-fw||u<side||u>L-side)return[0,ft];return[0,thick((u-side)/(L-2*side),(v-rimB)/rh)];},grid(0,L,0,H,res,cyl),pmap,true);
   if(P.hous){
    const bh=P.bh,Rg=R-tol,Ro=R+ft+tol,fl=2,ch=P.hole;
-   if(P.gd>bh-3)W.push('Scanalatura ridotta a '+gd.toFixed(1)+' mm per stare nella base.');
+   if(P.gd>bh-3)W.push(LANG==='en'?'Groove reduced to '+gd.toFixed(1)+' mm to fit in the base.':'Scanalatura ridotta a '+gd.toFixed(1)+' mm per stare nella base.');
    let fn,x0,x1,y0,y1;
    if(cyl){const Ri=Rg-w;
-    if(P.led==='tea'&&Ri<20)W.push('Il lumino (Ø 39 mm) non entra: aumenta il diametro della lampada ad almeno '+Math.ceil(2*(20+w+tol+ft)+2*ft)+' mm.');
-    if(P.led==='tea'&&bh-fl<16)W.push('Per il lumino la base deve essere alta almeno 18 mm.');
-    if(P.led==='puck'&&Ri<16)W.push('Vano stretto: controlla che il LED tondo ci stia (vano Ø '+(2*Ri).toFixed(0)+' mm).');
+    if(P.led==='tea'&&Ri<20)W.push(LANG==='en'?'The tea light (Ø 39 mm) does not fit: increase the lamp diameter to at least '+Math.ceil(2*(20+w+tol+ft)+2*ft)+' mm.':'Il lumino (Ø 39 mm) non entra: aumenta il diametro della lampada ad almeno '+Math.ceil(2*(20+w+tol+ft)+2*ft)+' mm.');
+    if(P.led==='tea'&&bh-fl<16)W.push(LANG==='en'?'For a tea light the base must be at least 18 mm high.':'Per il lumino la base deve essere alta almeno 18 mm.');
+    if(P.led==='puck'&&Ri<16)W.push(LANG==='en'?'Narrow chamber: check that the puck light fits (chamber Ø '+(2*Ri).toFixed(0)+' mm).':'Vano stretto: controlla che il LED tondo ci stia (vano Ø '+(2*Ri).toFixed(0)+' mm).');
     const E=Ro+w;x0=y0=-E;x1=y1=E;
     fn=(x,y)=>{const r=Math.hypot(x,y);if(r>E)return null;const zb=ch&&Math.abs(x)<ch/2&&y>0?ch:0;
      const zt=r>=Ro?bh:r>=Rg?bh-gd:r>=Ri?bh:fl;return zt-zb<0.3?null:[zb,zt];};
    }else{const half=L/2,Rc=Rg-w-P.cd,A=half/R+(tol+w)/R;
-    if(P.led==='tea')W.push('Nel vano della curva il lumino è sconsigliato: usa una striscia LED o LED tondi.');
-    if(Rc-w<5)W.push('Vano LED troppo profondo per questo raggio.');
+    if(P.led==='tea')W.push(LANG==='en'?'A tea light is not recommended in the curved panel: use an LED strip or puck lights.':'Nel vano della curva il lumino è sconsigliato: usa una striscia LED o LED tondi.');
+    if(Rc-w<5)W.push(LANG==='en'?'LED chamber too deep for this radius.':'Vano LED troppo profondo per questo raggio.');
     x0=1e9;x1=-1e9;y0=1e9;y1=-1e9;for(let i=0;i<=60;i++){const a=-Math.PI/2-A+2*A*i/60;for(const r of[Rc-w,Ro+w]){const x=r*Math.cos(a),y=r*Math.sin(a);x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);}}
     fn=(x,y)=>{const r=Math.hypot(x,y);let da=Math.atan2(y,x)+Math.PI/2;if(da>Math.PI)da-=2*Math.PI;if(da<-Math.PI)da+=2*Math.PI;const s=Math.abs(da*R);
      if(r>Ro+w||r<Rc-w||s>half+tol+w)return null;const zb=ch&&Math.abs(x)<ch/2&&r<Rg?ch:0;
@@ -500,31 +523,36 @@ function toSTL(pos,name){const T=pos.length/9,buf=new ArrayBuffer(84+50*T),dv=ne
  return buf;}
 const msg=t=>{$('msg').textContent=t;};
 function b64(u8){let s='';for(let i=0;i<u8.length;i+=32768)s+=String.fromCharCode.apply(null,u8.subarray(i,i+32768));return btoa(s);}
+// dopo un salvataggio riuscito: invito gentile a offrire un caffè (una riga, chiudibile)
+function ask(){if(!KOFI)return;const a=$('ask');
+ a.innerHTML=`<p>${L('<b>File pronto!</b> Il Generatore di litofanie è gratis e lo aggiorno nel tempo libero. Se ti è stato utile, un caffè mi aiuta a continuare.','<b>Your file is ready!</b> Lithophane Generator is free and I work on it in my spare time. If it helped you, a coffee helps me keep going.')}</p><a href="https://ko-fi.com/${KOFI}" target="_blank" rel="noopener">${L('Offrimi un caffè su Ko-fi','Buy me a coffee on Ko-fi')}</a>`;
+ a.querySelector('a').addEventListener('click',e=>{const api=window.pywebview&&window.pywebview.api;if(api){e.preventDefault();api.apri_link(e.currentTarget.href);}});
+ a.hidden=false;}
 async function save(name,buf,which){
  const api=window.pywebview&&window.pywebview.api;
  if(api){ // programma installato: finestra "Salva con nome" di Windows
-  const path=await api.scegli_file(name);if(!path){msg('Salvataggio annullato.');return;}
+  const path=await api.scegli_file(name);if(!path){msg(L('Salvataggio annullato.','Save cancelled.'));return;}
   const u8=new Uint8Array(buf),step=3*1024*1024;
-  for(let i=0;i<u8.length;i+=step){msg('Salvo… '+Math.round(i/u8.length*100)+'%');await api.scrivi_blocco(path,b64(u8.subarray(i,i+step)));}
-  $('msg').textContent='Salvato: '+path+' ';const b=document.createElement('button');b.type='button';b.textContent='Mostra nella cartella';b.className='lnk';b.onclick=()=>api.mostra_file(path);$('msg').appendChild(b);
-  const o=document.createElement('button');o.type='button';o.className='lnk';o.style.marginLeft='12px';o.textContent='Apri in OrcaSlicer';
-  o.onclick=async()=>{const r=await api.apri_orca(path,which,P.qual);if(r)msg(r);};$('msg').appendChild(o);
+  for(let i=0;i<u8.length;i+=step){msg(L('Salvo… ','Saving… ')+Math.round(i/u8.length*100)+'%');await api.scrivi_blocco(path,b64(u8.subarray(i,i+step)));}
+  $('msg').textContent=L('Salvato: ','Saved: ')+path+' ';const b=document.createElement('button');b.type='button';b.textContent=L('Mostra nella cartella','Show in folder');b.className='lnk';b.onclick=()=>api.mostra_file(path);$('msg').appendChild(b);
+  const o=document.createElement('button');o.type='button';o.className='lnk';o.style.marginLeft='12px';o.textContent=L('Apri in OrcaSlicer','Open in OrcaSlicer');
+  o.onclick=async()=>{const r=await api.apri_orca(path,which,P.qual);if(r)msg(r);};$('msg').appendChild(o);ask();
   return;}
- if(window.claude&&window.claude.use){msg('Preparo il salvataggio…');let d=null;try{d=await window.claude.use('downloads');}catch(e){}
-  if(!d){msg('Qui non posso salvare file: apri la pagina su claude.ai da computer.');return;}
-  try{await d.save({filename:name,data:new Blob([buf])});msg('Salvato: '+name);}
-  catch(e){msg(e&&e.code==='declined'?'Salvataggio annullato.':'Salvataggio non riuscito ('+(e&&e.code||'errore')+').');}
+ if(window.claude&&window.claude.use){msg(L('Preparo il salvataggio…','Preparing the download…'));let d=null;try{d=await window.claude.use('downloads');}catch(e){}
+  if(!d){msg(L('Qui non posso salvare file: apri la pagina su claude.ai da computer.','Files cannot be saved here: open the page on claude.ai from a computer.'));return;}
+  try{await d.save({filename:name,data:new Blob([buf])});msg(L('Salvato: ','Saved: ')+name);ask();}
+  catch(e){msg(e&&e.code==='declined'?L('Salvataggio annullato.','Save cancelled.'):L('Salvataggio non riuscito (','Save failed (')+(e&&e.code||'error')+').');}
   return;}
- const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf],{type:'model/stl'}));a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);msg('Salvato: '+name);
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf],{type:'model/stl'}));a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);msg(L('Salvato: ','Saved: ')+name);ask();
 }
 async function exportPart(which){
- const bt=[$('ex-p'),$('ex-b')];bt.forEach(b=>b.disabled=true);msg('Genero il file in alta qualità…');
+ const bt=[$('ex-p'),$('ex-b')];bt.forEach(b=>b.disabled=true);msg(L('Genero il file in alta qualità…','Building the high-quality file…'));
  await new Promise(r=>setTimeout(r,40));
  try{const m=model(parseFloat(P.res),which),part=which==='p'?m.panel:m.base;
   const dims=P.shape==='cil'?`D${P.Dc}x${P.H}`:P.shape==='cerchio'?`D${P.W}`:`${P.W}x${P.H}`;
-  const name=(which==='p'?'litofania-':'alloggiamento-')+P.shape+'-'+dims+'.stl';
+  const name=(which==='p'?L('litofania-','lithophane-'):L('alloggiamento-','housing-'))+P.shape+'-'+dims+'.stl';
   await save(name,toSTL(part.pos,name),which);}
- catch(e){msg('Errore: '+e.message);}
+ catch(e){msg(L('Errore: ','Error: ')+e.message);}
  bt.forEach(b=>b.disabled=false);
 }
 $('ex-p').onclick=()=>exportPart('p');$('ex-b').onclick=()=>exportPart('b');
@@ -541,21 +569,21 @@ if(window.THREE&&THREE.OrbitControls){
  const size=()=>{const w=wrap.clientWidth,h=wrap.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();};
  const ro=new ResizeObserver(size);ro.observe(wrap);size();
  (function loop(){ctl.update();renderer.render(scene,cam);requestAnimationFrame(loop);})();
-}else $('stats').textContent='Anteprima 3D non disponibile (libreria non caricata): l\'esportazione STL funziona comunque.';
+}else $('stats').textContent=L('Anteprima 3D non disponibile (libreria non caricata): l\'esportazione STL funziona comunque.','3D preview unavailable (library not loaded): STL export still works.');
 
 let LAST=null;
 function show(m){
  LAST=m;
- const parts=[];if(m.panel)parts.push(['Pannello',bbox(m.panel.pos),m.panel.tris]);if(m.base)parts.push(['Alloggiamento',bbox(m.base.pos),m.base.tris]);
+ const parts=[];if(m.panel)parts.push([L('Pannello','Panel'),bbox(m.panel.pos),m.panel.tris,1]);if(m.base)parts.push([L('Alloggiamento','Housing'),bbox(m.base.pos),m.base.tris,0]);
  const full=parseFloat(P.res),k=(Math.max(parseFloat(P.res),prevRes())/full)**2;
  const MD=MODE[P.qual]||MODE.normale;let totMin=0,totG=0;
  const est=(part,isP)=>{const V=Math.abs(vol(part.pos))*(isP?1:0.65),min=V/((isP?MD.flowP:MD.flowB)*60)+6;totMin+=min;totG+=V*1.24/1000;return min;};
  const hm=m=>m<60?Math.round(m)+' min':Math.floor(m/60)+' h '+String(Math.round(m%60)).padStart(2,'0');
- $('stats').textContent=parts.map(([n,b,t])=>`${n} ${b.map(v=>v.toFixed(0)).join(' × ')} mm · ${hm(est(n==='Pannello'?m.panel:m.base,n==='Pannello'))} · ~${(t*(n==='Pannello'?k:1)*50/1048576).toFixed(0)} MB`).join('   ·   ')+`   ·   Totale circa ${hm(totMin)} e ${Math.round(totG)} g di PLA (stima)`;
+ $('stats').textContent=parts.map(([n,b,t,isP])=>`${n} ${b.map(v=>v.toFixed(0)).join(' × ')} mm · ${hm(est(isP?m.panel:m.base,!!isP))} · ~${(t*(isP?k:1)*50/1048576).toFixed(0)} MB`).join('   ·   ')+L(`   ·   Totale circa ${hm(totMin)} e ${Math.round(totG)} g di PLA (stima)`,`   ·   Total about ${hm(totMin)} and ${Math.round(totG)} g of PLA (estimate)`);
  const warn=[...m.warn];
- for(const [n,b] of parts){const s=[...b].sort((a,c)=>a-c);if(!(s[1]<=220&&s[2]<=250))warn.push(n+' troppo grande per il piatto 220 × 220 × 250 mm della Ender-3 V3 SE.');}
- $('warn').innerHTML=warn.length?warn.map(t=>`<li>${t}</li>`).join(''):'<li class="ok">Tutto pronto per la stampa.</li>';
- if(!three){$('stats').textContent+=' · anteprima 3D non disponibile, l\'export funziona';return;}
+ for(const [n,b] of parts){const s=[...b].sort((a,c)=>a-c);if(!(s[1]<=220&&s[2]<=250))warn.push(n+L(' troppo grande per il piatto 220 × 220 × 250 mm della Ender-3 V3 SE.',' too large for the 220 × 220 × 250 mm build volume of the Ender-3 V3 SE.'));}
+ $('warn').innerHTML=warn.length?warn.map(t=>`<li>${t}</li>`).join(''):`<li class="ok">${L('Tutto pronto per la stampa.','Ready to print.')}</li>`;
+ if(!three){$('stats').textContent+=L(' · anteprima 3D non disponibile, l\'export funziona',' · 3D preview unavailable, export works');return;}
  const {grp,cam,ctl,scene}=three;
  for(const c of [...grp.children]){grp.remove(c);c.geometry.dispose();c.material.dispose();}
  scene.background=new THREE.Color(light?0x0b0c0e:0x202328);
@@ -573,8 +601,8 @@ function show(m){
 }
 const prevRes=()=>P.shape==='cil'?0.6:0.5;
 let tm=null;
-function schedule(reframe){if(three&&reframe)three.reframe=true;clearTimeout(tm);$('stats').textContent='Aggiorno l\'anteprima…';
- tm=setTimeout(()=>{try{show(model(Math.max(parseFloat(P.res),prevRes()),'all'));}catch(e){$('stats').textContent='Errore: '+e.message;}},180);}
+function schedule(reframe){if(three&&reframe)three.reframe=true;clearTimeout(tm);$('stats').textContent=L('Aggiorno l\'anteprima…','Updating the preview…');
+ tm=setTimeout(()=>{try{show(model(Math.max(parseFloat(P.res),prevRes()),'all'));}catch(e){$('stats').textContent=L('Errore: ','Error: ')+e.message;}},180);}
 $('t-light').onclick=e=>{light=!light;e.currentTarget.setAttribute('aria-pressed',light);if(LAST)show(LAST);};
 $('t-exp').onclick=e=>{expl=!expl;e.currentTarget.setAttribute('aria-pressed',expl);if(three)three.reframe=true;if(LAST)show(LAST);};
 
