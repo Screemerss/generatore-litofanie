@@ -1,0 +1,10 @@
+# prodotti della build (l'installer va nelle Release di GitHub)
+build/
+dist/
+installer/
+__pycache__/
+*.pyc
+
+# file di servizio locali
+shot.html
+.claude/

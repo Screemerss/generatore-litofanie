@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Generatore di litofanie</title>
+<meta name="claude:search" content="Generatore di litofanie da stampare in 3D: carichi una foto, scegli forma e misure e scarichi i file STL. Forme piane (rettangolo, cerchio, ovale, cuore, esagono, stella, palloncini, torta di compleanno, numeri, nuvola, luna, fiore) e puzzle a incastro, pannello curvo e lampada cilindrica; più foto in collage o una per pezzo, con scatola luminosa o base con vano per striscia LED, LED tondo o lumino. Modalità di stampa veloce con stima di tempo e grammi, anteprima 3D con simulazione della retroilluminazione.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#141518);--ink:light-dark(#18191c,#eceef1);--mute:light-dark(#5d626b,#a3a9b3);--line:light-dark(#e3e5e9,#2b2e34);--field:light-dark(#f4f5f7,#1d1f23);--acc:#e8590c;--acc2:light-dark(#fff1e8,#3a2214);--view:#202328}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;display:flex;flex-direction:column}
+header{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;padding:12px max(2vw,16px);border-bottom:1px solid var(--line)}
+h1{font:600 clamp(24px,3vw,32px)/1.05 Outfit,Inter,sans-serif;margin:0}
+header p{margin:0;color:var(--mute);font-size:14px}
+main{flex:1;display:grid;grid-template-columns:minmax(0,370px) minmax(0,1fr);min-height:0}
+aside{overflow-y:auto;border-right:1px solid var(--line);padding:14px max(1.5vw,16px) 40px}
+#view{position:relative;background:var(--view);min-height:420px;display:flex;flex-direction:column}
+#cvwrap{flex:1;position:relative;min-height:0}
+canvas#cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.bar{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px;align-items:center}
+.bar.top{position:absolute;top:0;left:0;right:0;z-index:2}
+.tog{min-height:40px;padding:0 14px;border-radius:20px;border:1px solid #4a4f58;background:#2b2f36;color:#e9ebee;font:500 14px Inter,sans-serif;cursor:pointer}
+.tog[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+#stats{color:#c4c9d1;font-size:13px;margin-left:auto}
+#warn{margin:0;padding:0 14px 12px;list-style:none;display:grid;gap:6px}
+#warn li{background:#3b2a1b;color:#ffd9bd;border-radius:8px;padding:7px 11px;font-size:13px}
+#warn li.ok{background:#1f3326;color:#c7efd2}
+fieldset{border:0;border-top:1px solid var(--line);margin:0;padding:14px 0 8px}
+legend{font:600 17px Outfit,Inter,sans-serif;padding:0 8px 0 0}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 112px;gap:8px;align-items:center;margin:8px 0}
+.row label{font-size:14px;color:var(--ink)}
+.row small{display:block;color:var(--mute);font-size:13px;line-height:1.3}
+.row.chk{grid-template-columns:24px minmax(0,1fr)}
+input[type=number],select{width:100%;min-height:40px;font:16px Inter,sans-serif;background:var(--field);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.rng{display:grid;grid-template-columns:minmax(0,1fr) 40px;gap:6px;align-items:center}
+.rng output{font-size:13px;color:var(--mute);text-align:right}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#shapes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:10px 0 4px}
+#shapes button{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:62px;padding:6px 2px;border:1px solid var(--line);border-radius:10px;background:var(--field);color:var(--ink);font:500 12.5px Inter,sans-serif;cursor:pointer}
+#shapes button[aria-pressed=true]{border-color:var(--acc);background:var(--acc2);color:var(--acc)}
+#shapes svg{width:28px;height:28px}
+#drop{display:grid;grid-template-columns:96px minmax(0,1fr);gap:12px;align-items:center;border:2px dashed var(--line);border-radius:12px;padding:10px;cursor:pointer}
+#drop.over{border-color:var(--acc);background:var(--acc2)}
+#thumb{width:96px;height:72px;border-radius:6px;background:#888;object-fit:cover}
+#drop b{display:block;font-weight:600}
+#drop span{color:var(--mute);font-size:13px}
+.btn{width:100%;min-height:46px;border-radius:10px;border:0;background:var(--acc);color:#fff;font:600 15px Inter,sans-serif;cursor:pointer;margin:6px 0}
+.btn.sec{background:var(--field);color:var(--ink);border:1px solid var(--line)}
+.btn:disabled{opacity:.5;cursor:wait}
+#msg{font-size:14px;color:var(--mute);min-height:21px;overflow-wrap:anywhere}
+.lnk{border:0;background:none;color:var(--acc);font:600 14px Inter,sans-serif;padding:4px 0;cursor:pointer;text-decoration:underline}
+.tips{font-size:14px;color:var(--mute);padding-left:18px;margin:6px 0}
+.tips li{margin:4px 0}
+.hint{font-size:13px;color:var(--mute);margin:4px 0 0}
+[hidden]{display:none!important}
+#thumbs{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0}#thumbs:empty{display:none}
+.th{position:relative;width:64px;height:48px}.th img{width:100%;height:100%;object-fit:cover;border-radius:6px;display:block}
+.th span{position:absolute;left:4px;bottom:2px;font:600 13px Inter,sans-serif;color:#fff;text-shadow:0 0 3px #000}
+.th button{position:absolute;top:-8px;right:-8px;width:26px;height:26px;border-radius:13px;border:2px solid var(--bg);background:var(--acc);color:#fff;font:600 15px/1 Inter,sans-serif;cursor:pointer;padding:0}
+input[type=text]{width:100%;min-height:40px;font:600 16px Inter,sans-serif;background:var(--field);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+.pre{display:flex;gap:6px;grid-column:1/-1}
+.pre button{flex:1;min-height:40px;border:1px solid var(--line);border-radius:8px;background:var(--field);color:var(--ink);font:500 14px Inter,sans-serif;cursor:pointer}
+.pre button[aria-pressed=true]{border-color:var(--acc);background:var(--acc2);color:var(--acc)}
+.row.wide{grid-template-columns:minmax(0,1fr)}
+.kofi{margin-left:auto;align-self:center;display:inline-flex;align-items:center;min-height:40px;padding:0 16px;border-radius:20px;background:var(--acc);color:#fff;font:600 14px Inter,sans-serif;text-decoration:none}
+@media(max-width:860px){main{display:flex;flex-direction:column}#view{order:-1;height:62vh;flex:none}aside{border-right:0}}
+</style>
+</head>
+<body>
+<header><h1>Generatore di litofanie</h1><p>Foto → pannello traslucido da stampare in 3D, con alloggiamento per LED o lumino · di screemerssoftware</p><a id="kofi" class="kofi" target="_blank" rel="noopener" hidden>Sostieni il progetto su Ko-fi</a></header>
+<main>
+<aside>
+  <label id="drop" for="file"><img id="thumb" alt="Prima foto"><div><b>Aggiungi o trascina foto</b><span id="imgname">Immagine di esempio</span></div></label>
+  <input type="file" id="file" accept="image/*" multiple hidden>
+  <div id="thumbs"></div>
+  <fieldset><legend>Forma</legend><div id="shapes"></div></fieldset>
+  <div id="fields"></div>
+  <fieldset><legend>Esporta</legend>
+    <button class="btn" id="ex-p">Scarica pannello (.stl)</button>
+    <button class="btn sec" id="ex-b">Scarica alloggiamento luce (.stl)</button>
+    <div id="msg" role="status"></div>
+    <ul class="tips" id="tips"></ul>
+    <button class="btn sec" id="reset">Ripristina valori iniziali</button>
+  </fieldset>
+</aside>
+<section id="view">
+  <div class="bar top"><button class="tog" id="t-light" aria-pressed="false">Simula luce accesa</button><button class="tog" id="t-exp" aria-pressed="false">Vista esplosa</button></div>
+  <div id="cvwrap"><canvas id="cv"></canvas></div>
+  <div class="bar"><span id="stats">Preparo l'anteprima…</span></div>
+  <ul id="warn"></ul>
+</section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script>window.THREE||document.write('<script src="lib/three.min.js"><\/script>')</script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script>window.THREE&&!THREE.OrbitControls&&document.write('<script src="lib/OrbitControls.js"><\/script>')</script>
+<script>
+{
+const $=id=>document.getElementById(id);
+// pagina Ko-fi dell'autore (solo il nome dopo ko-fi.com/); vuota = pulsante nascosto
+const KOFI='';
+if(KOFI){const a=$('kofi');a.href='https://ko-fi.com/'+KOFI;a.hidden=false;
+ a.addEventListener('click',e=>{const api=window.pywebview&&window.pywebview.api;if(api){e.preventDefault();api.apri_link(a.href);}});}
+const DEF={qual:'normale',shape:'rett',W:100,H:75,rc:4,np:5,txt:'18',lay:'collage',pc:3,pr:2,pz:'ogni',pg:0.2,R:80,Dc:90,tmin:0.8,tmax:3,fw:5,ft:3.6,res:'0.3',fit:'riempi',zoom:1,ox:0,oy:0,con:1.1,bri:0,inv:false,mir:false,rep:1,hous:true,led:'strip',bd:25,bh:20,gd:6,cd:25,wall:2.4,tol:0.4,hole:6};
+let P={...DEF};
+try{Object.assign(P,JSON.parse(localStorage.getItem('litofanie.v1')||'{}'))}catch(e){}
+const store=()=>{try{localStorage.setItem('litofanie.v1',JSON.stringify(P))}catch(e){}};
+
+const SHAPES=[
+ ['rett','Rettangolo','<rect x="3" y="6" width="22" height="16" rx="2"/>'],
+ ['cerchio','Cerchio','<circle cx="14" cy="14" r="10"/>'],
+ ['ovale','Ovale','<ellipse cx="14" cy="14" rx="8" ry="11"/>'],
+ ['cuore','Cuore','<path d="M14 24 4 14a5.5 5.5 0 0 1 10-7 5.5 5.5 0 0 1 10 7z"/>'],
+ ['esagono','Esagono','<path d="M8 5h12l6 9-6 9H8L2 14z"/>'],
+ ['arco','Curva','<path d="M3 20c5-6 17-6 22 0M3 20V8c5-6 17-6 22 0v12"/>'],
+ ['cil','Lampada','<ellipse cx="14" cy="6" rx="8" ry="3"/><path d="M6 6v16c0 4 16 4 16 0V6"/>'],
+ ['stella','Stella','<path d="M14 3l3.2 6.6 7.3 1-5.3 5.1 1.3 7.2L14 19.5l-6.5 3.4 1.3-7.2-5.3-5.1 7.3-1z"/>'],
+ ['palloncino','Palloncino','<ellipse cx="14" cy="11" rx="7" ry="8.5"/><path d="M14 19.5l-1.8 2.5h3.6zM14 22c-2 2 2 3 0 5"/>'],
+ ['palloncini','Palloncini','<circle cx="8.5" cy="11" r="5"/><circle cx="19.5" cy="11" r="5"/><circle cx="14" cy="7" r="5"/><path d="M8.5 16 14 25l5.5-9M14 12v13"/>'],
+ ['torta','Torta','<rect x="4" y="16" width="20" height="8" rx="1.5"/><rect x="7" y="11" width="14" height="5" rx="1"/><path d="M10 11V7.5M14 11V7.5M18 11V7.5M10 4.5v.5M14 4.5v.5M18 4.5v.5"/>'],
+ ['numero','Numero','<text x="14" y="20" text-anchor="middle" font-size="13" font-weight="900" fill="currentColor" stroke="none" font-family="Arial Black,Arial,sans-serif">18</text>'],
+ ['nuvola','Nuvola','<path d="M8 22h13a5 5 0 0 0 0-10 7 7 0 0 0-13-1 5.5 5.5 0 0 0 0 11z"/>'],
+ ['luna','Luna','<path d="M18 4a10 10 0 1 0 6 16A8 8 0 0 1 18 4z"/>'],
+ ['fiore','Fiore','<circle cx="14" cy="8" r="4"/><circle cx="19.7" cy="12.2" r="4"/><circle cx="17.5" cy="19" r="4"/><circle cx="10.5" cy="19" r="4"/><circle cx="8.3" cy="12.2" r="4"/><circle cx="14" cy="14" r="2.5"/>'],
+ ['puzzle','Puzzle','<path d="M4 4h8v3a2 2 0 1 0 4 0V4h8v8h-3a2 2 0 1 0 0 4h3v8H4z"/>']
+];
+const RASTER=['stella','palloncino','palloncini','torta','numero','nuvola','luna','fiore'];
+const RATIO={stella:1,palloncino:1.35,palloncini:1.1,torta:0.95,numero:0.72,nuvola:0.68,luna:1,fiore:1,puzzle:0.75,rett:0.75,ovale:1.3,cuore:0.92,esagono:0.87};
+const PRESET={
+ veloce:{tmin:0.6,tmax:2.2,ft:2.6,fw:3,res:'0.4',wall:1.6,bd:18,bh:14,gd:4},
+ normale:{tmin:0.8,tmax:3,ft:3.6,fw:5,res:'0.3',wall:2.4,bd:25,bh:20,gd:6},
+ dettagliata:{tmin:0.8,tmax:3.2,ft:3.8,fw:5,res:'0.2',wall:2.4,bd:25,bh:20,gd:6}};
+const MODE={veloce:{layer:'0,20',flowP:9,flowB:12,txt:'Veloce: pannello più sottile (0,6–2,2 mm), cornice e pareti leggere, layer 0,20 mm. Circa metà del tempo, con un contrasto un po\' minore.'},
+ normale:{layer:'0,16',flowP:5,flowB:9,txt:'Normale: buon equilibrio tra dettaglio e tempo, layer 0,16 mm.'},
+ dettagliata:{layer:'0,12',flowP:3,flowB:7,txt:'Dettagliata: massimo dettaglio per foto con volti e scritte piccole, layer 0,12 mm. Lenta.'}};
+const polar=()=>P.shape==='arco'||P.shape==='cil';
+const F=[
+ ['Stampa','qual','Tipo di stampa','s',[['veloce','Veloce'],['normale','Normale'],['dettagliata','Dettagliata']]],
+ ['Misure','size','Misura rapida','b',[['60','Mini'],['100','Media'],['150','Grande']]],
+ ['Misure','txt','Numero o lettere (max 3)','t',3,0,0,'',p=>p.shape==='numero'],
+ ['Misure','np',p=>p.shape==='fiore'?'Petali':'Punte della stella','n',4,8,1,'',p=>p.shape==='stella'||p.shape==='fiore'],
+ ['Misure','pc','Pezzi in orizzontale','n',2,6,1,'',p=>p.shape==='puzzle'],
+ ['Misure','pr','Pezzi in verticale','n',1,5,1,'',p=>p.shape==='puzzle'],
+ ['Misure','pz','Foto nei pezzi','s',[['ogni','Una foto per ogni pezzo'],['divisa','Una foto divisa tra i pezzi']],0,0,'',p=>p.shape==='puzzle'],
+ ['Misure','pg','Gioco tra i pezzi','n',0.05,0.8,0.05,'mm',p=>p.shape==='puzzle'],
+ ['Misure','W',p=>p.shape==='cerchio'?'Diametro':p.shape==='arco'?'Larghezza (sviluppo)':'Larghezza','n',30,220,1,'mm',p=>p.shape!=='cil'],
+ ['Misure','H','Altezza','n',30,240,1,'mm',p=>p.shape!=='cerchio'],
+ ['Misure','rc','Raggio degli angoli','n',0,30,1,'mm',p=>p.shape==='rett'],
+ ['Misure','R','Raggio della curva','n',40,200,1,'mm',p=>p.shape==='arco'],
+ ['Misure','Dc','Diametro esterno','n',40,200,1,'mm',p=>p.shape==='cil'],
+ ['Spessori','tmin','Spessore minimo (zone chiare)','n',0.4,2,0.1,'mm'],
+ ['Spessori','tmax','Spessore massimo (zone scure)','n',1.5,6,0.1,'mm'],
+ ['Spessori','fw','Larghezza cornice','n',0,15,0.5,'mm'],
+ ['Spessori','ft','Spessore cornice','n',1.5,8,0.1,'mm'],
+ ['Spessori','res','Dettaglio del file','s',[['0.4','Bozza (file leggero)'],['0.3','Normale'],['0.2','Alto (file pesante)']]],
+ ['Immagine','lay','Con più foto','s',[['collage','Collage: una foto per riquadro'],['una','Usa solo la prima foto']],0,0,'',p=>p.shape!=='puzzle'],
+ ['Immagine','fit','Adatta immagine','s',[['riempi','Riempi (ritaglia)'],['contieni','Contieni (bordi chiari)'],['allunga','Allunga']]],
+ ['Immagine','zoom','Zoom','r',0.5,3,0.05],
+ ['Immagine','ox','Sposta orizzontale','r',-0.5,0.5,0.01],
+ ['Immagine','oy','Sposta verticale','r',-0.5,0.5,0.01],
+ ['Immagine','con','Contrasto','r',0.5,2,0.05],
+ ['Immagine','bri','Luminosità','r',-0.4,0.4,0.01],
+ ['Immagine','rep','Ripetizioni attorno','n',1,6,1,'',p=>p.shape==='cil'],
+ ['Immagine','inv','Inverti (negativo)','c'],
+ ['Immagine','mir','Specchia','c'],
+ ['Luce','hous','Crea alloggiamento per la luce','c'],
+ ['Luce','led','Sorgente di luce','s',[['strip','Striscia LED'],['puck','LED tondo a batteria'],['tea','Lumino tea-light (Ø 39 mm)']],0,0,'',p=>p.hous],
+ ['Luce','bd','Profondità della scatola','n',15,60,1,'mm',p=>p.hous&&!polar()],
+ ['Luce','bh','Altezza della base','n',10,50,1,'mm',p=>p.hous&&polar()],
+ ['Luce','gd','Profondità scanalatura','n',3,15,0.5,'mm',p=>p.hous&&polar()],
+ ['Luce','cd','Profondità vano LED','n',12,60,1,'mm',p=>p.hous&&P.shape==='arco'],
+ ['Luce','wall','Spessore pareti','n',1.2,5,0.1,'mm',p=>p.hous],
+ ['Luce','tol','Gioco d\'incastro','n',0.1,1,0.05,'mm',p=>p.hous],
+ ['Luce','hole','Foro per il cavo Ø (0 = nessuno)','n',0,12,0.5,'mm',p=>p.hous]
+];
+const HINT={Stampa:'',Luce:'Pannelli piani: scatola luminosa in cui il pannello si incastra davanti, con piede piatto per stare in piedi. Curva e lampada: base con scanalatura e vano per la luce, cavo che esce da un canale sotto. Puzzle: dietro i tagli la scatola ha delle nervature che sostengono i pezzi.'};
+
+// ---------- UI ----------
+$('shapes').innerHTML=SHAPES.map(([k,l,s])=>`<button type="button" data-s="${k}" aria-pressed="${P.shape===k}"><svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">${s}</svg>${l}</button>`).join('');
+const groups=[...new Set(F.map(f=>f[0]))];
+$('fields').innerHTML=groups.map(g=>`<fieldset><legend>${g}</legend>${g in HINT?`<p class="hint" id="hint-${g}">${HINT[g]}</p>`:''}${F.filter(f=>f[0]===g).map(f=>{
+ const [,k,,t,a,b,s,u]=f,id='f-'+k;
+ if(t==='b')return `<div class="row wide" data-k="${k}"><label for="${id}"></label><div class="pre" id="${id}">${a.map(o=>`<button type="button" data-v="${o[0]}">${o[1]}</button>`).join('')}</div></div>`;
+ if(t==='t')return `<div class="row" data-k="${k}"><label for="${id}"></label><input type="text" id="${id}" maxlength="${a}" autocomplete="off"></div>`;
+ if(t==='c')return `<div class="row chk" data-k="${k}"><input type="checkbox" id="${id}"><label for="${id}"></label></div>`;
+ const inp=t==='s'?`<select id="${id}">${a.map(o=>`<option value="${o[0]}">${o[1]}</option>`).join('')}</select>`
+  :t==='r'?`<div class="rng"><input type="range" id="${id}" min="${a}" max="${b}" step="${s}"><output id="o-${k}"></output></div>`
+  :`<input type="number" id="${id}" min="${a}" max="${b}" step="${s}" inputmode="decimal">`;
+ return `<div class="row" data-k="${k}"><label for="${id}"></label>${inp}</div>`}).join('')}</fieldset>`).join('');
+
+function syncUI(){
+ for(const f of F){const [,k,l,t,,,,u,show]=f,el=$('f-'+k),row=el.closest('.row');
+  row.hidden=show?!show(P):false;
+  row.querySelector('label').textContent=(typeof l==='function'?l(P):l)+(u?` (${u})`:'');
+  if(t==='b'){const cur=P.shape==='cil'?P.Dc/0.8:P.W;for(const x of el.children)x.setAttribute('aria-pressed',Math.abs(+x.dataset.v-cur)<1);continue;}
+  if(t==='c')el.checked=!!P[k];else if(document.activeElement!==el)el.value=P[k];
+  if(t==='r')$('o-'+k).textContent=(+P[k]).toFixed(2);}
+ for(const b of $('shapes').children)b.setAttribute('aria-pressed',b.dataset.s===P.shape);
+ $('ex-b').hidden=!P.hous;
+ const M=MODE[P.qual]||MODE.normale;$('hint-Stampa').textContent=M.txt;
+ $('tips').innerHTML=[`PLA bianco, riempimento 100% per il pannello, layer ${M.layer} mm.`,
+  'Pannelli piani: in verticale (sul lato lungo) con la cornice come appoggio e un brim; in piano sono più veloci ma meno nitidi.',
+  'Lampada e pannello curvo: in piedi come escono dal file, senza supporti.',
+  'Alloggiamento: riempimento 15%, layer 0,20 mm, si stampa veloce.',
+  'Usa LED bianco caldo; le strisce si incollano sulle pareti interne, il cavo passa dal foro.'].map(t=>`<li>${t}</li>`).join('');
+}
+for(const f of F){const [,k,,t,a,b]=f,el=$('f-'+k);
+ if(t==='b'){el.addEventListener('click',e=>{const x=e.target.closest('button');if(!x)return;const v=+x.dataset.v;
+   if(P.shape==='cil'){P.Dc=Math.round(v*0.8);P.H=Math.round(v*1.2);}
+   else{const r=P.shape==='cerchio'?1:(P.H/P.W||1);P.W=v;P.H=Math.round(v*r);if(P.shape==='arco')P.R=Math.max(40,Math.round(v*0.7));}
+   store();syncUI();schedule(true);});continue;}
+ el.addEventListener(t==='n'?'change':'input',()=>{
+  let v=t==='c'?el.checked:t==='s'||t==='t'?el.value:parseFloat(el.value);
+  if(t==='n'){if(isNaN(v))v=DEF[k];v=Math.min(b,Math.max(a,v));}
+  if(t==='t'){v=v.trim()||DEF[k];}
+  P[k]=v;if(k==='qual')Object.assign(P,PRESET[v]);store();syncUI();schedule();});}
+$('shapes').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;P.shape=b.dataset.s;
+ if(P.shape==='cil'&&P.H<60)P.H=120;else if(RATIO[P.shape])P.H=Math.round(P.W*RATIO[P.shape]);
+ store();syncUI();schedule(true);});
+$('reset').onclick=()=>{const s=P.shape;P={...DEF,shape:s};store();syncUI();schedule(true);};
+
+// ---------- immagine ----------
+let IMGS=[],SAMPLE=true;const MAXI=12;
+function mkImg(c,name){
+ const s=Math.min(1,900/Math.max(c.width,c.height)),w=Math.max(2,Math.round(c.width*s)),h=Math.max(2,Math.round(c.height*s));
+ const k=document.createElement('canvas');k.width=w;k.height=h;const x=k.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,h);x.drawImage(c,0,0,w,h);
+ const d=x.getImageData(0,0,w,h).data,lum=new Float32Array(w*h);
+ for(let i=0;i<w*h;i++)lum[i]=(0.299*d[i*4]+0.587*d[i*4+1]+0.114*d[i*4+2])/255;
+ const t=document.createElement('canvas'),ts=Math.min(1,160/Math.max(w,h));t.width=Math.round(w*ts);t.height=Math.round(h*ts);t.getContext('2d').drawImage(k,0,0,t.width,t.height);
+ return{w,h,lum,name,thumb:t.toDataURL('image/jpeg',0.8)};
+}
+function renderThumbs(){
+ $('thumb').src=IMGS[0].thumb;
+ $('imgname').textContent=SAMPLE?'Immagine di esempio: aggiungi le tue foto (anche più di una)':IMGS.length===1?IMGS[0].name:IMGS.length+' foto, in quest\'ordine';
+ $('thumbs').innerHTML=SAMPLE?'':IMGS.map((m,i)=>`<div class="th"><img src="${m.thumb}" alt="Foto ${i+1}"><span>${i+1}</span><button type="button" data-i="${i}" aria-label="Togli la foto ${i+1}">×</button></div>`).join('');
+}
+function loadCanvas(c,name){
+ if(SAMPLE){IMGS=[];SAMPLE=false;}
+ if(IMGS.length>=MAXI){msg('Massimo '+MAXI+' foto.');return;}
+ IMGS.push(mkImg(c,name));renderThumbs();
+}
+$('thumbs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;IMGS.splice(+b.dataset.i,1);if(!IMGS.length)sample();else renderThumbs();schedule(true);});
+function sample(){
+ const c=document.createElement('canvas');c.width=800;c.height=600;const x=c.getContext('2d');
+ let g=x.createLinearGradient(0,0,0,600);g.addColorStop(0,'#0d1424');g.addColorStop(0.62,'#9aa7bd');g.addColorStop(1,'#1a2230');x.fillStyle=g;x.fillRect(0,0,800,600);
+ g=x.createRadialGradient(560,170,10,560,170,150);g.addColorStop(0,'rgba(255,255,255,.9)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,800,600);
+ x.fillStyle='#fff';x.beginPath();x.arc(560,170,58,0,7);x.fill();
+ const ridge=(y0,amp,f,col,seed)=>{x.fillStyle=col;x.beginPath();x.moveTo(0,600);for(let i=0;i<=800;i+=8)x.lineTo(i,y0-amp*Math.abs(Math.sin(i*f+seed))-amp*0.4*Math.sin(i*f*3.1+seed));x.lineTo(800,600);x.fill();};
+ ridge(380,110,0.006,'#55607a',1);ridge(420,80,0.009,'#323a4c',2.2);ridge(470,50,0.013,'#151a24',0.4);
+ x.fillStyle='#07090d';for(let i=0;i<9;i++){const tx=40+i*95+(i%3)*14,ty=560,th=90+(i*37)%60;x.beginPath();x.moveTo(tx,ty-th);x.lineTo(tx-22,ty);x.lineTo(tx+22,ty);x.fill();}
+ x.fillRect(0,555,800,45);
+ x.fillStyle='rgba(255,255,255,.85)';for(let i=0;i<70;i++){const sx=(i*197)%800,sy=(i*83)%300;if(Math.hypot(sx-560,sy-170)>90)x.fillRect(sx,sy,2,2);}
+ IMGS=[mkImg(c,'Immagine di esempio')];SAMPLE=true;renderThumbs();
+}
+function readFile(f){return new Promise(res=>{if(!f||!f.type.startsWith('image/'))return res();const u=URL.createObjectURL(f),im=new Image();
+ im.onload=()=>{const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;c.getContext('2d').drawImage(im,0,0);loadCanvas(c,f.name);URL.revokeObjectURL(u);res();};
+ im.onerror=()=>{msg('Immagine non leggibile: '+f.name);res();};im.src=u;});}
+async function useFiles(list){for(const f of list)await readFile(f);schedule(true);}
+$('file').onchange=e=>{useFiles([...e.target.files]);e.target.value='';};
+const dr=$('drop');
+dr.addEventListener('dragover',e=>{e.preventDefault();dr.classList.add('over')});
+dr.addEventListener('dragleave',()=>dr.classList.remove('over'));
+dr.addEventListener('drop',e=>{e.preventDefault();dr.classList.remove('over');useFiles([...e.dataTransfer.files])});
+
+// impaginazione: una foto, collage (griglia o fila) o una foto per pezzo
+let LAY=null;
+function fitOf(img,ra){let fx=1,fy=1;const ia=img.w/img.h;
+ if(P.fit==='riempi'){if(ia>ra)fx=ra/ia;else fy=ia/ra;}else if(P.fit==='contieni'){if(ia>ra)fy=ia/ra;else fx=ra/ia;}return[fx,fy];}
+function setLayout(rw,rh,o={}){
+ const n=IMGS.length,multi=!o.single&&!o.cells&&P.lay==='collage'&&n>1;let cols=1,rows=1;
+ if(o.cells){[cols,rows]=o.cells;}
+ else if(multi){if(o.row)cols=n;else{cols=Math.max(1,Math.round(Math.sqrt(n*rw/rh)));rows=Math.ceil(n/cols);cols=Math.ceil(n/rows);}}
+ const cw=rw/cols,ch=rh/rows,cells=[];
+ for(let k=0;k<cols*rows;k++){const img=IMGS[(multi||o.cells)?k%n:0],[fx,fy]=fitOf(img,cw/ch);cells.push({img,fx,fy});}
+ LAY={cols,rows,cw,ch,sep:multi?Math.max(1.6,P.fw*0.5):0,wrap:!!o.wrap,multi:multi||!!o.cells,cells};
+ return LAY;}
+function lumAt(img,x,y){if(x<0||x>1||y<0||y>1)return 1;const W=img.w,H=img.h,fx=x*(W-1),fy=y*(H-1),i=Math.floor(fx),j=Math.floor(fy),a=fx-i,b=fy-j,i1=Math.min(i+1,W-1),j1=Math.min(j+1,H-1),L=img.lum;
+ return (L[j*W+i]*(1-a)+L[j*W+i1]*a)*(1-b)+(L[j1*W+i]*(1-a)+L[j1*W+i1]*a)*b;}
+function thick(s,t,cell){ // s: 0 sinistra→1 destra, t: 0 basso→1 alto; cell: riquadro imposto (puzzle)
+ if(P.mir)s=1-s;
+ const Y=LAY;let k,ls=s,lt=t;
+ if(cell!==undefined){k=cell;ls=Math.min(1,Math.max(0,s));lt=Math.min(1,Math.max(0,t));}
+ else{
+  if(P.shape==='cil'&&P.rep>1&&!Y.multi)s=(s*P.rep)%1;
+  const ci=Math.min(Y.cols-1,Math.max(0,Math.floor(s*Y.cols))),jb=Math.min(Y.rows-1,Math.max(0,Math.floor(t*Y.rows)));ls=s*Y.cols-ci;lt=t*Y.rows-jb;
+  if(Y.sep){const h=Y.sep/2;if(((ci>0||Y.wrap)&&ls*Y.cw<h)||((ci<Y.cols-1||Y.wrap)&&(1-ls)*Y.cw<h)||(jb>0&&lt*Y.ch<h)||(jb<Y.rows-1&&(1-lt)*Y.ch<h))return P.ft;}
+  k=(Y.rows-1-jb)*Y.cols+ci;}
+ const c=Y.cells[k];
+ let L=lumAt(c.img,(ls-0.5)*c.fx/P.zoom+0.5-P.ox,(0.5-lt)*c.fy/P.zoom+0.5-P.oy);
+ L=Math.min(1,Math.max(0,(L-0.5)*P.con+0.5+P.bri));if(P.inv)L=1-L;
+ return P.tmin+(1-L)*(P.tmax-P.tmin);}
+
+// ---------- forme (distanza con segno, mm) ----------
+// sagome disegnate: tela → maschera → distanza con segno (trasformata di distanza esatta)
+function edt(f,w,h){const n=Math.max(w,h),v=new Int32Array(n),z=new Float64Array(n+1),g=new Float64Array(n),d=new Float64Array(n);
+ const pass=(get,set,len)=>{for(let q=0;q<len;q++)g[q]=get(q);let k=0;v[0]=0;z[0]=-1e30;z[1]=1e30;
+  for(let q=1;q<len;q++){let s;while(true){const p=v[k];s=((g[q]+q*q)-(g[p]+p*p))/(2*q-2*p);if(s<=z[k])k--;else break;}
+   k++;v[k]=q;z[k]=s;z[k+1]=1e30;}
+  k=0;for(let q=0;q<len;q++){while(z[k+1]<q)k++;const p=v[k];d[q]=(q-p)*(q-p)+g[p];}for(let q=0;q<len;q++)set(q,d[q]);};
+ for(let x=0;x<w;x++)pass(y=>f[y*w+x],(y,val)=>f[y*w+x]=val,h);
+ for(let y=0;y<h;y++)pass(x=>f[y*w+x],(x,val)=>f[y*w+x]=val,w);
+ return f;}
+let RC={key:'',S:null};
+function rasterSDF(){
+ const W=P.W,H=P.H,sh=P.shape,key=[sh,W,H,P.np,P.txt].join('|');if(RC.key===key)return RC.S;
+ const M=14,k=Math.min(5,1100/(Math.max(W,H)+2*M)),cw=Math.ceil((W+2*M)*k),chh=Math.ceil((H+2*M)*k),cx=cw/2,cy=chh/2;
+ const c=document.createElement('canvas');c.width=cw;c.height=chh;const x=c.getContext('2d');x.fillStyle=x.strokeStyle='#000';x.lineJoin=x.lineCap='round';
+ const X=u=>cx+u*W/2*k,Y=v=>cy-v*H/2*k,mm=v=>v*k;
+ const ell=(u,v,ru,rv)=>{x.beginPath();x.ellipse(X(u),Y(v),ru*W/2*k,rv*H/2*k,0,0,7);x.fill();};
+ const poly=(pts,lw)=>{x.beginPath();pts.forEach(([u,v],i)=>i?x.lineTo(X(u),Y(v)):x.moveTo(X(u),Y(v)));x.closePath();x.fill();if(lw){x.lineWidth=mm(lw);x.stroke();}};
+ const line=(pts,lw)=>{x.beginPath();pts.forEach(([u,v],i)=>i?x.lineTo(X(u),Y(v)):x.moveTo(X(u),Y(v)));x.lineWidth=mm(lw);x.stroke();};
+ const rrect=(u0,v0,u1,v1,r)=>{x.beginPath();x.roundRect(X(u0),Y(v1),X(u1)-X(u0),Y(v0)-Y(v1),mm(r));x.fill();};
+ if(sh==='stella'){const n=Math.round(P.np),ri=n<=5?0.45:0.55,pts=[];for(let i=0;i<2*n;i++){const a=Math.PI/2+i*Math.PI/n,r=i%2?ri:1;pts.push([r*Math.cos(a),r*Math.sin(a)]);}
+  const v0=Math.min(...pts.map(p=>p[1])),v1=Math.max(...pts.map(p=>p[1])),u1=Math.max(...pts.map(p=>p[0])),mid=(v0+v1)/2;
+  const s=Math.min((W-3)/(2*u1),(H-3)/(v1-v0));
+  poly(pts.map(([u,v])=>[u*s/(W/2),(v-mid)*s/(H/2)]),3);}
+ else if(sh==='palloncino'){ell(0,0.12,0.97,0.84);poly([[0,-0.72],[-0.1,-0.86],[0.1,-0.86]],2);line([[0,-0.86],[0.06,-0.93],[-0.04,-0.99]],4);}
+ else if(sh==='palloncini'){const b=[[-0.5,0.2],[0.5,0.2],[0,0.5]];for(const [u,v] of b)ell(u,v,0.46,0.47);
+  for(const [u,v] of b){poly([[u,v-0.42],[u-0.06,v-0.52],[u+0.06,v-0.52]],1.5);line([[u,v-0.5],[0,-0.82]],4.5);}
+  poly([[0,-0.82],[-0.22,-0.7],[-0.22,-0.96]],2);poly([[0,-0.82],[0.22,-0.7],[0.22,-0.96]],2);ell(0,-0.82,0.07,0.07);}
+ else if(sh==='torta'){rrect(-1,-1,1,-0.88,2);rrect(-0.86,-0.92,0.86,-0.12,4);rrect(-0.6,-0.16,0.6,0.38,3);
+  const cwid=Math.max(6,W*0.05)/(W/2);for(const u of[-0.34,0,0.34]){rrect(u-cwid/2,0.3,u+cwid/2,0.66,1);x.beginPath();const fx=X(u),fy=Y(0.8),fr=mm(Math.max(4,W*0.035));
+   x.moveTo(fx,Y(1));x.quadraticCurveTo(fx+fr*1.6,fy+fr*0.6,fx,Y(0.62));x.quadraticCurveTo(fx-fr*1.6,fy+fr*0.6,fx,Y(1));x.fill();}}
+ else if(sh==='nuvola'){ell(-0.5,-0.15,0.42,0.52);ell(0.5,-0.1,0.48,0.58);ell(-0.05,0.3,0.55,0.66);x.beginPath();x.roundRect(X(-0.92),Y(-0.2),X(0.92)-X(-0.92),Y(-0.98)-Y(-0.2),[0,0,mm(H*0.2),mm(H*0.2)]);x.fill();}
+ else if(sh==='luna'){const R=Math.min(W,H)/2*k;x.beginPath();x.arc(cx,cy,R,0,7);x.fill();x.globalCompositeOperation='destination-out';x.beginPath();x.arc(cx+0.42*R,cy-0.22*R,0.82*R,0,7);x.fill();x.globalCompositeOperation='source-over';}
+ else if(sh==='fiore'){const R=Math.min(W,H)/2*k,n=Math.round(P.np),pr=Math.min(0.3,1.6/n);for(let i=0;i<n;i++){const a=-Math.PI/2+i*2*Math.PI/n;x.beginPath();x.ellipse(cx+0.52*R*Math.cos(a),cy+0.52*R*Math.sin(a),0.47*R,pr*R,a,0,7);x.fill();}
+  x.beginPath();x.arc(cx,cy,0.34*R,0,7);x.fill();}
+ else if(sh==='numero'){const t=String(P.txt||'1').slice(0,3),f=c.height,font=s=>`900 ${s}px "Arial Black","Arial",sans-serif`;
+  x.font=font(200);const ch=[...t].map(q=>{const m=x.measureText(q);return{q,w:m.width,l:m.actualBoundingBoxLeft,r:m.actualBoundingBoxRight,a:m.actualBoundingBoxAscent,d:m.actualBoundingBoxDescent};});
+  const step=ch.map(o=>(o.l+o.r)*0.9),tw=step.reduce((s,v)=>s+v,0)+(ch[ch.length-1].l+ch[ch.length-1].r)*0.1,ta=Math.max(...ch.map(o=>o.a+o.d)),bar=ta*0.14;
+  const s=Math.min(W*k/tw,(H*k)/(ta+bar*0.4))*0.98,base=cy+(ta*s)/2;x.font=font(200*s);let px=cx-tw*s/2;
+  ch.forEach((o,i)=>{x.fillText(o.q,px+o.l*s,base-o.d*s);px+=step[i]*s;});
+  x.fillRect(cx-tw*s/2,base-bar*s,tw*s,bar*s*1.4);}
+ const img=x.getImageData(0,0,cw,chh).data,N=cw*chh,inside=new Uint8Array(N),fi=new Float64Array(N),fo=new Float64Array(N);
+ let px0=cw,px1=0,py0=chh,py1=0;
+ for(let i=0;i<N;i++){const a=img[i*4+3]>127;inside[i]=a;fi[i]=a?0:1e20;fo[i]=a?1e20:0;if(a){const X0=i%cw,Y0=(i/cw)|0;if(X0<px0)px0=X0;if(X0>px1)px1=X0;if(Y0<py0)py0=Y0;if(Y0>py1)py1=Y0;}}
+ edt(fi,cw,chh);edt(fo,cw,chh);const sd=new Float32Array(N);
+ for(let i=0;i<N;i++)sd[i]=(inside[i]?-(Math.sqrt(fo[i])-0.5):(Math.sqrt(fi[i])-0.5))/k;
+ const d=(xm,ym)=>{const fx=xm*k+cx-0.5,fy=cy-ym*k-0.5;if(fx<0||fy<0||fx>=cw-1||fy>=chh-1)return 50;const i=fx|0,j=fy|0,a=fx-i,b=fy-j,o=j*cw+i;
+  return (sd[o]*(1-a)+sd[o+1]*a)*(1-b)+(sd[o+cw]*(1-a)+sd[o+cw+1]*a)*b;};
+ const S={d,x0:(px0-cx)/k,x1:(px1+1-cx)/k,y0:(cy-py1-1)/k,y1:(cy-py0)/k,foot:['stella','palloncino','palloncini','luna','fiore'].includes(sh)};
+ if(px1<px0){S.x0=S.y0=-1;S.x1=S.y1=1;}
+ RC={key,S};return S;}
+// puzzle: griglia di pezzi con incastri tondi; own() dice a che pezzo appartiene un punto, dB() la distanza dal taglio
+let PZ={key:'',Z:null};
+function puzzleData(W,H){
+ const pc=Math.round(P.pc),pr=Math.round(P.pr),key=[W,H,pc,pr].join('|');if(PZ.key===key)return PZ.Z;
+ const x0=-W/2,y0=-H/2,cw=W/pc,ch=H/pr,r=0.17*Math.min(cw,ch);
+ const dir=(i,j,o)=>(((i*73856093)^(j*19349663)^(o*83492791))>>>0)%7<3?-1:1;
+ const own=(x,y)=>{const i=Math.min(pc-1,Math.max(0,Math.floor((x-x0)/cw))),j=Math.min(pr-1,Math.max(0,Math.floor((y-y0)/ch)));
+  const test=(ex,ey,vert,d,a,b)=>{const cx=vert?ex+d*0.6*r:ex,cy=vert?ey:ey+d*0.6*r;return (x-cx)**2+(y-cy)**2<r*r?(d>0?a:b):-1;};
+  let o;const my=y0+(j+0.5)*ch,mx=x0+(i+0.5)*cw;
+  if(i<pc-1&&(o=test(x0+(i+1)*cw,my,1,dir(i,j,0),j*pc+i,j*pc+i+1))>=0)return o;
+  if(i>0&&(o=test(x0+i*cw,my,1,dir(i-1,j,0),j*pc+i-1,j*pc+i))>=0)return o;
+  if(j<pr-1&&(o=test(mx,y0+(j+1)*ch,0,dir(i,j,1),j*pc+i,(j+1)*pc+i))>=0)return o;
+  if(j>0&&(o=test(mx,y0+j*ch,0,dir(i,j-1,1),(j-1)*pc+i,j*pc+i))>=0)return o;
+  return j*pc+i;};
+ const k=Math.min(5,1000/Math.max(W,H)),nx=Math.ceil(W*k),ny=Math.ceil(H*k),O=new Int32Array(nx*ny),f=new Float64Array(nx*ny).fill(1e20);
+ for(let j=0;j<ny;j++)for(let i=0;i<nx;i++)O[j*nx+i]=own(x0+(i+0.5)/k,y0+(j+0.5)/k);
+ for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const q=j*nx+i;if(i<nx-1&&O[q]!==O[q+1]){f[q]=0;f[q+1]=0;}if(j<ny-1&&O[q]!==O[q+nx]){f[q]=0;f[q+nx]=0;}}
+ edt(f,nx,ny);
+ const dB=(x,y)=>{const i=Math.floor((x-x0)*k),j=Math.floor((y-y0)*k);if(i<0||j<0||i>=nx||j>=ny)return 0;return Math.sqrt(f[j*nx+i])/k;};
+ const Z={own,dB,pc,pr,cw,ch,x0,y0};PZ={key,Z};return Z;}
+function shapeSDF(){
+ if(RASTER.includes(P.shape))return rasterSDF();
+ const W=P.W,H=P.shape==='cerchio'?P.W:P.H,sh=P.shape;
+ if(sh==='cerchio'){const r=W/2;return{d:(x,y)=>Math.hypot(x,y)-r,x0:-r,x1:r,y0:-r,y1:r,foot:true};}
+ if(sh==='ovale'){const a=W/2,b=H/2,m=Math.min(a,b);return{d:(x,y)=>(Math.hypot(x/a,y/b)-1)*m,x0:-a,x1:a,y0:-b,y1:b,foot:true};}
+ if(sh==='cuore'){const s=Math.min(W/1.2071,H/1.1036),hh=1.1036*s,hw=1.2071*s/2;
+  return{d:(x,y)=>{let px=Math.abs(x)/s,py=(y+hh/2)/s;
+   if(py+px>1)return(Math.hypot(px-0.25,py-0.75)-0.35355339)*s;
+   const m=Math.max(px+py,0)/2;return Math.sqrt(Math.min(px*px+(py-1)**2,(px-m)**2+(py-m)**2))*Math.sign(px-py)*s;},x0:-hw,x1:hw,y0:-hh/2,y1:hh/2,foot:true};}
+ if(sh==='esagono'){const r=Math.min(H/2,W/2.3094),hw=r*1.1547;
+  return{d:(x,y)=>{let px=Math.abs(x),py=Math.abs(y);const kx=-0.866025404,ky=0.5,kz=0.577350269,d=2*Math.min(kx*px+ky*py,0);px-=d*kx;py-=d*ky;px-=Math.min(Math.max(px,-kz*r),kz*r);py-=r;return Math.hypot(px,py)*Math.sign(py);},x0:-hw,x1:hw,y0:-r,y1:r,foot:false};}
+ const rc=Math.min(sh==='puzzle'?2:P.rc,W/2,H/2),a=W/2,b=H/2;
+ return{puz:sh==='puzzle'?puzzleData(W,H):null,d:(x,y)=>{const qx=Math.abs(x)-(a-rc),qy=Math.abs(y)-(b-rc);return Math.hypot(Math.max(qx,0),Math.max(qy,0))+Math.min(Math.max(qx,qy),0)-rc;},x0:-a,x1:a,y0:-b,y1:b,foot:false};
+}
+
+// ---------- mesh da campo di altezze (sempre chiuso / stampabile) ----------
+function build(fn,g,map,wantCol){
+ const NU=g.wrap?g.nu:g.nu+1,NV=g.nv+1,N=NU*NV;
+ // ogni vertice può portare un numero di pezzo: le celle uniscono solo vertici dello stesso pezzo, così i pezzi escono separati
+ const ZB=new Float32Array(N),ZT=new Float32Array(N),ok=new Uint8Array(N),ID=new Int32Array(N),PT=new Float32Array(N*3),PB=new Float32Array(N*3),o=[0,0,0];
+ for(let j=0;j<NV;j++){const v=g.v0+j*g.dv;for(let i=0;i<NU;i++){const u=g.u0+i*g.du,r=fn(u,v),k=j*NU+i;
+  if(r&&r[1]-r[0]>0.05){ZB[k]=r[0];ZT[k]=r[1];ok[k]=1;ID[k]=r[2]||0;map(u,v,r[1],o);PT.set(o,k*3);map(u,v,r[0],o);PB.set(o,k*3);}}}
+ const vi=(i,j)=>j*NU+(g.wrap?i%g.nu:i);
+ const C=new Int32Array(g.nu*g.nv);let cells=0;
+ for(let j=0;j<g.nv;j++)for(let i=0;i<g.nu;i++){const a=vi(i,j),b=vi(i+1,j),c=vi(i+1,j+1),d=vi(i,j+1);
+  if(ok[a]&&ok[b]&&ok[c]&&ok[d]&&ID[a]===ID[b]&&ID[a]===ID[c]&&ID[a]===ID[d]){C[j*g.nu+i]=ID[a]+1;cells++;}}
+ const cOf=(i,j)=>{if(j<0||j>=g.nv)return 0;if(g.wrap)i=(i+g.nu)%g.nu;else if(i<0||i>=g.nu)return 0;return C[j*g.nu+i];};
+ let walls=0;
+ for(let j=0;j<g.nv;j++)for(let i=0;i<g.nu;i++){const m=C[j*g.nu+i];if(m)walls+=(cOf(i,j-1)!==m)+(cOf(i+1,j)!==m)+(cOf(i,j+1)!==m)+(cOf(i-1,j)!==m);}
+ const T=cells*4+walls*2,pos=new Float32Array(T*9),col=wantCol?new Float32Array(T*9):null;let p=0;
+ const put=(A,k)=>{pos[p]=A[k*3];pos[p+1]=A[k*3+1];pos[p+2]=A[k*3+2];
+  if(col){const tr=Math.exp(-1.15*Math.max(0,ZT[k]-ZB[k]-P.tmin)),l=0.06+0.94*tr;col[p]=l;col[p+1]=0.84*l;col[p+2]=0.58*l;}p+=3;};
+ const tri=(A,a,B,b,Cc,c)=>{put(A,a);put(B,b);put(Cc,c);};
+ for(let j=0;j<g.nv;j++)for(let i=0;i<g.nu;i++){const m=C[j*g.nu+i];if(!m)continue;
+  const c=[vi(i,j),vi(i+1,j),vi(i+1,j+1),vi(i,j+1)];
+  tri(PT,c[0],PT,c[1],PT,c[2]);tri(PT,c[0],PT,c[2],PT,c[3]);
+  tri(PB,c[0],PB,c[2],PB,c[1]);tri(PB,c[0],PB,c[3],PB,c[2]);
+  const nb=[[i,j-1],[i+1,j],[i,j+1],[i-1,j]];
+  for(let e=0;e<4;e++)if(cOf(nb[e][0],nb[e][1])!==m){const a=c[e],b=c[(e+1)%4];tri(PB,a,PB,b,PT,b);tri(PB,a,PT,b,PT,a);}}
+ return{pos,col,tris:T};
+}
+const flatMap=(u,v,h,o)=>{o[0]=u;o[1]=v;o[2]=h;};
+function grid(x0,x1,y0,y1,res,wrap){const nu=Math.max(2,Math.ceil((x1-x0)/res)),nv=Math.max(2,Math.ceil((y1-y0)/res));return{u0:x0,v0:y0,nu,nv,du:(x1-x0)/nu,dv:(y1-y0)/nv,wrap};}
+
+// ---------- modello ----------
+function model(res,which){
+ const out={warn:[],panel:null,base:null,place:null};const W=out.warn;
+ const fw=P.fw,ft=P.ft,tol=P.tol,w=P.wall,hr=P.hole/2,bres=Math.max(0.3,Math.min(res*1.25,0.5));
+ if(P.tmin<0.6)W.push('Spessore minimo sotto 0,6 mm: rischio di buchi nelle zone chiare.');
+ if(P.tmax-P.tmin<1.5)W.push('Poca differenza tra minimo e massimo: l\'immagine sarà poco contrastata (consigliato almeno 2 mm).');
+ if(ft<P.tmax)W.push('La cornice è più sottile della parte più scura: alzala almeno a '+P.tmax.toFixed(1)+' mm.');
+ if(!polar()){
+  const S=shapeSDF(),rx0=S.x0+fw,ry0=S.y0+fw,rw=S.x1-S.x0-2*fw,rh=S.y1-S.y0-2*fw;
+  if(rw<10||rh<10){W.push('Cornice troppo larga per questa misura.');}
+  if(!S.puz&&P.lay==='collage'&&IMGS.length>1){const Y=setLayout(Math.max(rw,1),Math.max(rh,1));if(Math.min(Y.cw,Y.ch)<20)W.push('Riquadri del collage piccoli (sotto 20 mm): ingrandisci la forma o usa meno foto.');}
+  const Z=S.puz;
+  if(Z){const rim=1.2,g2=P.pg/2;
+   if(P.pz==='ogni')setLayout(Z.cw,Z.ch,{cells:[Z.pc,Z.pr]});else setLayout(Math.max(rw,1),Math.max(rh,1),{single:true});
+   if(Math.min(Z.cw,Z.ch)<25)W.push('Pezzi del puzzle piccoli (sotto 25 mm): aumenta la misura o riduci i pezzi.');
+   if(P.pz==='ogni'&&IMGS.length<Z.pc*Z.pr&&!SAMPLE)W.push(`Il puzzle ha ${Z.pc*Z.pr} pezzi e hai ${IMGS.length} foto: alcune foto si ripetono.`);
+   if(which!=='b')out.panel=build((x,y)=>{const d=S.d(x,y);if(d>0)return null;const id=Z.own(x,y),db=Z.dB(x,y);if(db<g2)return null;
+    if(d>-fw||db<g2+rim)return[0,ft,id];
+    if(P.pz==='ogni'){const i=id%Z.pc,j=(id/Z.pc)|0;return[0,thick((x-Z.x0-i*Z.cw)/Z.cw,(y-Z.y0-j*Z.ch)/Z.ch,(Z.pr-1-j)*Z.pc+i),id];}
+    return[0,thick((x-rx0)/rw,(y-ry0)/rh),id];},grid(S.x0,S.x1,S.y0,S.y1,res),flatMap,true);
+  }else{
+   setLayout(Math.max(rw,1),Math.max(rh,1));
+   if(which!=='b')out.panel=build((x,y)=>{const d=S.d(x,y);if(d>0)return null;if(d>-fw)return[0,ft];return[0,thick((x-rx0)/rw,(y-ry0)/rh)];},grid(S.x0,S.x1,S.y0,S.y1,res),flatMap,true);
+  }
+  if(P.hous){
+   const D=P.bd,ext=tol+w,ledge=Math.min(3,Math.max(1.2,fw-1)),back=2,fwid=(S.x1-S.x0)*0.45,ftop=S.y0+0.3*(S.y1-S.y0);
+   if(fw<2.5)W.push('Con la scatola luminosa serve una cornice di almeno 2,5 mm per appoggiare il pannello.');
+   if(D-ft-back<8)W.push('Scatola poco profonda: lo spazio per la luce è solo '+(D-ft-back).toFixed(0)+' mm.');
+   if(P.led==='tea')W.push('Nella scatola verticale il lumino non sta dritto: meglio striscia LED o LED tondo incollato sul fondo.');
+   if(P.led==='puck'&&D-ft-back<12)W.push('Per un LED tondo servono almeno 12 mm di vano: aumenta la profondità della scatola.');
+   let hy=null;if(hr>0)for(let y=S.y0;y<S.y1;y+=0.5)if(S.d(0,y)<-(ledge+hr+3)){hy=y;break;}
+   if(which!=='p')out.base=build((x,y)=>{const d=S.d(x,y),inF=S.foot&&Math.abs(x)<=fwid/2&&y<=ftop;
+    if(d>ext&&!inF)return null;if(hy!==null&&x*x+(y-hy)**2<hr*hr)return null;
+    if(d>tol)return[0,D];if(d>-ledge)return[0,D-ft];
+    if(Z){const gx=(x-Z.x0)/Z.cw,gy=(y-Z.y0)/Z.ch,ix=Math.round(gx),iy=Math.round(gy);
+     if((ix>0&&ix<Z.pc&&Math.abs(gx-ix)*Z.cw<1.2)||(iy>0&&iy<Z.pr&&Math.abs(gy-iy)*Z.ch<1.2))return[0,D-ft];}
+    return[0,back];},grid(S.x0-ext,S.x1+ext,S.y0-ext,S.y1+ext,bres),flatMap,false);
+   out.place={z:D-ft,dx:(S.x1-S.x0)+2*ext+12,flat:true};
+  }else out.place={z:0,dx:0,flat:true};
+ }else{
+  const cyl=P.shape==='cil',H=P.H;let R,L;
+  if(cyl){R=P.Dc/2-ft;L=2*Math.PI*R;}else{R=P.R;L=P.W;if(L/R>4.7){L=4.7*R;W.push('Curva oltre 270°: larghezza ridotta a '+L.toFixed(0)+' mm.');}}
+  const gd=P.hous?Math.min(P.gd,P.bh-3):0,rimB=P.hous?gd+Math.max(fw,2):fw,side=cyl?0:fw;
+  const multi=P.lay==='collage'&&IMGS.length>1,rw=(L-2*side)/(cyl&&!multi?P.rep:1),rh=H-rimB-fw;
+  if(rh<15)W.push('Altezza troppo bassa per immagine, cornici e scanalatura.');
+  setLayout(multi?L-2*side:rw,Math.max(rh,1),{row:true,wrap:cyl});
+  if(multi&&LAY.cw<25)W.push('Troppe foto per questa larghezza: ogni foto è larga solo '+LAY.cw.toFixed(0)+' mm.');
+  const a0=cyl?Math.PI/2:-Math.PI/2-L/(2*R);
+  const pmap=(u,v,h,o)=>{const a=u/R+a0,r=R+h;o[0]=r*Math.cos(a);o[1]=r*Math.sin(a);o[2]=v;};
+  if(which!=='b')out.panel=build((u,v)=>{if(v<rimB||v>H-fw||u<side||u>L-side)return[0,ft];return[0,thick((u-side)/(L-2*side),(v-rimB)/rh)];},grid(0,L,0,H,res,cyl),pmap,true);
+  if(P.hous){
+   const bh=P.bh,Rg=R-tol,Ro=R+ft+tol,fl=2,ch=P.hole;
+   if(P.gd>bh-3)W.push('Scanalatura ridotta a '+gd.toFixed(1)+' mm per stare nella base.');
+   let fn,x0,x1,y0,y1;
+   if(cyl){const Ri=Rg-w;
+    if(P.led==='tea'&&Ri<20)W.push('Il lumino (Ø 39 mm) non entra: aumenta il diametro della lampada ad almeno '+Math.ceil(2*(20+w+tol+ft)+2*ft)+' mm.');
+    if(P.led==='tea'&&bh-fl<16)W.push('Per il lumino la base deve essere alta almeno 18 mm.');
+    if(P.led==='puck'&&Ri<16)W.push('Vano stretto: controlla che il LED tondo ci stia (vano Ø '+(2*Ri).toFixed(0)+' mm).');
+    const E=Ro+w;x0=y0=-E;x1=y1=E;
+    fn=(x,y)=>{const r=Math.hypot(x,y);if(r>E)return null;const zb=ch&&Math.abs(x)<ch/2&&y>0?ch:0;
+     const zt=r>=Ro?bh:r>=Rg?bh-gd:r>=Ri?bh:fl;return zt-zb<0.3?null:[zb,zt];};
+   }else{const half=L/2,Rc=Rg-w-P.cd,A=half/R+(tol+w)/R;
+    if(P.led==='tea')W.push('Nel vano della curva il lumino è sconsigliato: usa una striscia LED o LED tondi.');
+    if(Rc-w<5)W.push('Vano LED troppo profondo per questo raggio.');
+    x0=1e9;x1=-1e9;y0=1e9;y1=-1e9;for(let i=0;i<=60;i++){const a=-Math.PI/2-A+2*A*i/60;for(const r of[Rc-w,Ro+w]){const x=r*Math.cos(a),y=r*Math.sin(a);x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);}}
+    fn=(x,y)=>{const r=Math.hypot(x,y);let da=Math.atan2(y,x)+Math.PI/2;if(da>Math.PI)da-=2*Math.PI;if(da<-Math.PI)da+=2*Math.PI;const s=Math.abs(da*R);
+     if(r>Ro+w||r<Rc-w||s>half+tol+w)return null;const zb=ch&&Math.abs(x)<ch/2&&r<Rg?ch:0;
+     const zt=(r>=Ro||r<Rc||s>half+tol)?bh:r>=Rg?bh-gd:r>=Rg-w?bh:fl;return zt-zb<0.3?null:[zb,zt];};
+   }
+   if(which!=='p')out.base=build(fn,grid(x0-0.5,x1+0.5,y0-0.5,y1+0.5,bres),flatMap,false);
+   out.place={z:bh-gd,lift:H+15,flat:false};
+  }else out.place={z:0,lift:0,flat:false};
+ }
+ return out;
+}
+function vol(p){let V=0;for(let b=0;b<p.length;b+=9)V+=p[b]*(p[b+4]*p[b+8]-p[b+5]*p[b+7])-p[b+1]*(p[b+3]*p[b+8]-p[b+5]*p[b+6])+p[b+2]*(p[b+3]*p[b+7]-p[b+4]*p[b+6]);return V/6;}
+function bbox(pos){const m=[1e9,1e9,1e9,-1e9,-1e9,-1e9];for(let i=0;i<pos.length;i+=3)for(let k=0;k<3;k++){const v=pos[i+k];if(v<m[k])m[k]=v;if(v>m[k+3])m[k+3]=v;}return[m[3]-m[0],m[4]-m[1],m[5]-m[2]];}
+
+// ---------- STL ----------
+function toSTL(pos,name){const T=pos.length/9,buf=new ArrayBuffer(84+50*T),dv=new DataView(buf);
+ const hdr='Litofania '+name;for(let i=0;i<Math.min(80,hdr.length);i++)dv.setUint8(i,hdr.charCodeAt(i)&127);
+ dv.setUint32(80,T,true);let o=84;
+ for(let t=0;t<T;t++){const b=t*9,ax=pos[b],ay=pos[b+1],az=pos[b+2],ux=pos[b+3]-ax,uy=pos[b+4]-ay,uz=pos[b+5]-az,vx=pos[b+6]-ax,vy=pos[b+7]-ay,vz=pos[b+8]-az;
+  let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;const l=Math.hypot(nx,ny,nz)||1;
+  dv.setFloat32(o,nx/l,true);dv.setFloat32(o+4,ny/l,true);dv.setFloat32(o+8,nz/l,true);o+=12;
+  for(let k=0;k<9;k++){dv.setFloat32(o,pos[b+k],true);o+=4;}o+=2;}
+ return buf;}
+const msg=t=>{$('msg').textContent=t;};
+function b64(u8){let s='';for(let i=0;i<u8.length;i+=32768)s+=String.fromCharCode.apply(null,u8.subarray(i,i+32768));return btoa(s);}
+async function save(name,buf,which){
+ const api=window.pywebview&&window.pywebview.api;
+ if(api){ // programma installato: finestra "Salva con nome" di Windows
+  const path=await api.scegli_file(name);if(!path){msg('Salvataggio annullato.');return;}
+  const u8=new Uint8Array(buf),step=3*1024*1024;
+  for(let i=0;i<u8.length;i+=step){msg('Salvo… '+Math.round(i/u8.length*100)+'%');await api.scrivi_blocco(path,b64(u8.subarray(i,i+step)));}
+  $('msg').textContent='Salvato: '+path+' ';const b=document.createElement('button');b.type='button';b.textContent='Mostra nella cartella';b.className='lnk';b.onclick=()=>api.mostra_file(path);$('msg').appendChild(b);
+  const o=document.createElement('button');o.type='button';o.className='lnk';o.style.marginLeft='12px';o.textContent='Apri in OrcaSlicer';
+  o.onclick=async()=>{const r=await api.apri_orca(path,which,P.qual);if(r)msg(r);};$('msg').appendChild(o);
+  return;}
+ if(window.claude&&window.claude.use){msg('Preparo il salvataggio…');let d=null;try{d=await window.claude.use('downloads');}catch(e){}
+  if(!d){msg('Qui non posso salvare file: apri la pagina su claude.ai da computer.');return;}
+  try{await d.save({filename:name,data:new Blob([buf])});msg('Salvato: '+name);}
+  catch(e){msg(e&&e.code==='declined'?'Salvataggio annullato.':'Salvataggio non riuscito ('+(e&&e.code||'errore')+').');}
+  return;}
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf],{type:'model/stl'}));a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);msg('Salvato: '+name);
+}
+async function exportPart(which){
+ const bt=[$('ex-p'),$('ex-b')];bt.forEach(b=>b.disabled=true);msg('Genero il file in alta qualità…');
+ await new Promise(r=>setTimeout(r,40));
+ try{const m=model(parseFloat(P.res),which),part=which==='p'?m.panel:m.base;
+  const dims=P.shape==='cil'?`D${P.Dc}x${P.H}`:P.shape==='cerchio'?`D${P.W}`:`${P.W}x${P.H}`;
+  const name=(which==='p'?'litofania-':'alloggiamento-')+P.shape+'-'+dims+'.stl';
+  await save(name,toSTL(part.pos,name),which);}
+ catch(e){msg('Errore: '+e.message);}
+ bt.forEach(b=>b.disabled=false);
+}
+$('ex-p').onclick=()=>exportPart('p');$('ex-b').onclick=()=>exportPart('b');
+
+// ---------- vista 3D ----------
+const cv=$('cv'),wrap=$('cvwrap');
+let three=null,light=false,expl=false;
+if(window.THREE&&THREE.OrbitControls){
+ const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true});renderer.setPixelRatio(Math.min(2,devicePixelRatio));
+ const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(35,1,1,5000),ctl=new THREE.OrbitControls(cam,cv);ctl.enableDamping=true;
+ scene.add(new THREE.HemisphereLight(0xffffff,0x30343a,0.35));const dl=new THREE.DirectionalLight(0xffffff,0.75);dl.position.set(-1.2,1,0.7);scene.add(dl);const d2=new THREE.DirectionalLight(0xffffff,0.25);d2.position.set(1,-0.4,0.6);scene.add(d2);
+ const grp=new THREE.Group();scene.add(grp);
+ three={renderer,scene,cam,ctl,grp,first:true};
+ const size=()=>{const w=wrap.clientWidth,h=wrap.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();};
+ const ro=new ResizeObserver(size);ro.observe(wrap);size();
+ (function loop(){ctl.update();renderer.render(scene,cam);requestAnimationFrame(loop);})();
+}else $('stats').textContent='Anteprima 3D non disponibile (libreria non caricata): l\'esportazione STL funziona comunque.';
+
+let LAST=null;
+function show(m){
+ LAST=m;
+ const parts=[];if(m.panel)parts.push(['Pannello',bbox(m.panel.pos),m.panel.tris]);if(m.base)parts.push(['Alloggiamento',bbox(m.base.pos),m.base.tris]);
+ const full=parseFloat(P.res),k=(Math.max(parseFloat(P.res),prevRes())/full)**2;
+ const MD=MODE[P.qual]||MODE.normale;let totMin=0,totG=0;
+ const est=(part,isP)=>{const V=Math.abs(vol(part.pos))*(isP?1:0.65),min=V/((isP?MD.flowP:MD.flowB)*60)+6;totMin+=min;totG+=V*1.24/1000;return min;};
+ const hm=m=>m<60?Math.round(m)+' min':Math.floor(m/60)+' h '+String(Math.round(m%60)).padStart(2,'0');
+ $('stats').textContent=parts.map(([n,b,t])=>`${n} ${b.map(v=>v.toFixed(0)).join(' × ')} mm · ${hm(est(n==='Pannello'?m.panel:m.base,n==='Pannello'))} · ~${(t*(n==='Pannello'?k:1)*50/1048576).toFixed(0)} MB`).join('   ·   ')+`   ·   Totale circa ${hm(totMin)} e ${Math.round(totG)} g di PLA (stima)`;
+ const warn=[...m.warn];
+ for(const [n,b] of parts){const s=[...b].sort((a,c)=>a-c);if(!(s[1]<=220&&s[2]<=250))warn.push(n+' troppo grande per il piatto 220 × 220 × 250 mm della Ender-3 V3 SE.');}
+ $('warn').innerHTML=warn.length?warn.map(t=>`<li>${t}</li>`).join(''):'<li class="ok">Tutto pronto per la stampa.</li>';
+ if(!three){$('stats').textContent+=' · anteprima 3D non disponibile, l\'export funziona';return;}
+ const {grp,cam,ctl,scene}=three;
+ for(const c of [...grp.children]){grp.remove(c);c.geometry.dispose();c.material.dispose();}
+ scene.background=new THREE.Color(light?0x0b0c0e:0x202328);
+ const mk=(part,isP)=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(part.pos,3));
+  let mat;if(isP&&light){g.setAttribute('color',new THREE.BufferAttribute(part.col,3));mat=new THREE.MeshBasicMaterial({vertexColors:true});}
+  else{g.computeVertexNormals();mat=new THREE.MeshStandardMaterial({color:isP?0xd9d4cc:(light?0x2a2c30:0x9aa2ad),roughness:0.75,metalness:0});}
+  return new THREE.Mesh(g,mat);};
+ const pl=m.place;
+ if(m.panel){const pm=mk(m.panel,true);if(m.base){pm.position.z=pl.z;if(expl){if(pl.flat)pm.position.x=pl.dx;else pm.position.z+=pl.lift;}}grp.add(pm);}
+ if(m.base)grp.add(mk(m.base,false));
+ grp.rotation.x=pl.flat?0:-Math.PI/2;
+ grp.updateMatrixWorld(true);
+ if(three.first||three.reframe){const b=new THREE.Box3().setFromObject(grp),c=b.getCenter(new THREE.Vector3()),s=b.getSize(new THREE.Vector3()).length();
+  ctl.target.copy(c);cam.position.set(c.x+s*0.35,c.y+s*0.25,c.z+s*1.6);cam.near=s/100;cam.far=s*20;cam.updateProjectionMatrix();three.first=three.reframe=false;}
+}
+const prevRes=()=>P.shape==='cil'?0.6:0.5;
+let tm=null;
+function schedule(reframe){if(three&&reframe)three.reframe=true;clearTimeout(tm);$('stats').textContent='Aggiorno l\'anteprima…';
+ tm=setTimeout(()=>{try{show(model(Math.max(parseFloat(P.res),prevRes()),'all'));}catch(e){$('stats').textContent='Errore: '+e.message;}},180);}
+$('t-light').onclick=e=>{light=!light;e.currentTarget.setAttribute('aria-pressed',light);if(LAST)show(LAST);};
+$('t-exp').onclick=e=>{expl=!expl;e.currentTarget.setAttribute('aria-pressed',expl);if(three)three.reframe=true;if(LAST)show(LAST);};
+
+window.lito={model,P:()=>P,add:loadCanvas,n:()=>IMGS.length};
+sample();syncUI();schedule(true);
+}
+</script>
+</body>
+</html>
