@@ -151,8 +151,19 @@ def installa_profilo(chiave):
     return nome
 
 
+def svuota_cache():
+    """La finestra usa sempre lo stesso indirizzo locale: senza questo WebView2 mostra
+    la pagina della versione precedente dopo un aggiornamento. Le impostazioni
+    (Local Storage) restano."""
+    import shutil
+    base = os.path.join(DATI, "EBWebView", "Default")
+    for nome in ("Cache", "Code Cache", "GPUCache", "Service Worker"):
+        shutil.rmtree(os.path.join(base, nome), ignore_errors=True)
+
+
 def main():
     os.makedirs(DATI, exist_ok=True)
+    svuota_cache()
     webview.create_window(
         NOME,
         url=risorsa("web", "index.html") if getattr(sys, "frozen", False) else risorsa("index.html"),
