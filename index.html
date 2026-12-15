@@ -72,6 +72,12 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
 .th{position:relative;width:64px;height:48px}.th img{width:100%;height:100%;object-fit:cover;border-radius:6px;display:block}
 .th span{position:absolute;left:4px;bottom:2px;font:600 13px Inter,sans-serif;color:#fff;text-shadow:0 0 3px #000}
 .th{cursor:grab;border-radius:8px}.th[aria-selected=true]{outline:3px solid var(--acc);outline-offset:2px}.th.drag{opacity:.4}.th.over{outline:3px dashed var(--acc);outline-offset:2px}
+#layq{margin:12px 0 4px}#layq b{display:block;font:600 15px Outfit,Inter,sans-serif;margin-bottom:6px}
+.lq{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.lq button{display:flex;flex-direction:column;align-items:center;gap:3px;min-height:64px;padding:6px 2px;border:1px solid var(--line);border-radius:10px;background:var(--field);color:var(--ink);font:500 12.5px/1.2 Inter,sans-serif;cursor:pointer;text-align:center}
+.lq button[aria-pressed=true]{border-color:var(--acc);background:var(--acc2);color:var(--acc)}
+.lq svg{width:30px;height:24px}
+.tog.send{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
 #ph{margin:12px 0 4px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--field)}
 #ph h3{margin:0 0 2px;font:600 15px Outfit,Inter,sans-serif}#ph .hint{margin:0 0 6px}
 #ph .mv{display:flex;gap:6px;margin:6px 0}#ph .mv button{flex:1;min-height:40px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:500 14px Inter,sans-serif;cursor:pointer}
@@ -97,17 +103,18 @@ input[type=text]{width:100%;min-height:40px;font:600 16px Inter,sans-serif;backg
   <label id="drop" for="file"><img id="thumb" alt="Prima foto"><div><b id="addt">Aggiungi o trascina foto</b><span id="imgname"></span></div></label>
   <input type="file" id="file" accept="image/*" multiple hidden>
   <div id="thumbs"></div>
+  <div id="layq" hidden><b id="layq-t">Come disporre le foto</b><div class="lq"></div></div>
   <div id="ph" hidden></div>
   <fieldset><legend id="lg-forma">Forma</legend><div id="shapes"></div></fieldset>
   <div id="fields"></div>
   <fieldset><legend id="lg-esp">Esporta</legend>
-    <button class="btn" id="ex-p">Scarica pannello (.stl)</button>
-    <button class="btn sec" id="ex-b">Scarica alloggiamento luce (.stl)</button>
     <div id="slbox" hidden>
       <div class="row sl"><label for="slicer" id="sl-l">Slicer</label><select id="slicer"></select></div>
       <button class="btn" id="sl-p">Invia pannello allo slicer</button>
       <button class="btn sec" id="sl-b">Invia alloggiamento allo slicer</button>
     </div>
+    <button class="btn" id="ex-p">Scarica pannello (.stl)</button>
+    <button class="btn sec" id="ex-b">Scarica alloggiamento luce (.stl)</button>
     <div id="msg" role="status"></div>
     <div id="ask" class="ask" hidden></div>
     <ul class="tips" id="tips"></ul>
@@ -115,7 +122,7 @@ input[type=text]{width:100%;min-height:40px;font:600 16px Inter,sans-serif;backg
   </fieldset>
 </aside>
 <section id="view">
-  <div class="bar top"><button class="tog" id="t-light" aria-pressed="false">Simula luce accesa</button><button class="tog" id="t-exp" aria-pressed="false">Vista esplosa</button></div>
+  <div class="bar top"><button class="tog" id="t-light" aria-pressed="false">Simula luce accesa</button><button class="tog" id="t-exp" aria-pressed="false">Vista esplosa</button><button class="tog send" id="t-send" hidden>Invia allo slicer</button></div>
   <div id="cvwrap"><canvas id="cv"></canvas></div>
   <div class="bar"><span id="stats">Preparo l'anteprima…</span></div>
   <ul id="warn"></ul>
@@ -246,7 +253,7 @@ function syncUI(){
   if(t==='c')el.checked=!!P[k];else if(document.activeElement!==el)el.value=P[k];
   if(t==='r')$('o-'+k).textContent=(+P[k]).toFixed(2);}
  for(const b of $('shapes').children)b.setAttribute('aria-pressed',b.dataset.s===P.shape);
- $('ex-b').hidden=!P.hous;$('sl-b').hidden=!P.hous;renderPhoto();
+ $('ex-b').hidden=!P.hous;$('sl-b').hidden=!P.hous;renderPhoto();renderLayQ();
  const M=MODE[P.qual]||MODE.normale;$('hint-Stampa').textContent=M.txt;
  $('tips').innerHTML=(LANG==='en'?[`White PLA, 100% infill for the panel, ${NUM(M.layer)} mm layers.`,
   'Flat panels: print standing on the long edge, resting on the frame, with a brim; flat on the bed is faster but less sharp.',
@@ -294,6 +301,16 @@ function renderThumbs(){
 let SEL=0;
 const ADJ=[['zoom','Zoom',0.5,3,0.05],['ox',L('Sposta orizzontale','Move horizontally'),-0.5,0.5,0.01],['oy',L('Sposta verticale','Move vertically'),-0.5,0.5,0.01],['span',L('Larghezza nella fila','Width in the row'),0.4,3,0.05]];
 const inRow=()=>IMGS.length>1&&P.shape!=='puzzle'&&(P.lay==='fila'||(P.lay==='auto'&&polar()));
+const LQ=[['fila',L('Affiancate','Side by side'),'<rect x="2" y="4" width="12" height="16" rx="1.5"/><rect x="16" y="4" width="12" height="16" rx="1.5"/>'],
+ ['colonna',L('Una sopra l\'altra','Stacked'),'<rect x="5" y="1" width="20" height="10" rx="1.5"/><rect x="5" y="13" width="20" height="10" rx="1.5"/>'],
+ ['griglia',L('Griglia','Grid'),'<rect x="2" y="1" width="12" height="10" rx="1.5"/><rect x="16" y="1" width="12" height="10" rx="1.5"/><rect x="2" y="13" width="12" height="10" rx="1.5"/><rect x="16" y="13" width="12" height="10" rx="1.5"/>'],
+ ['auto',L('Automatica','Automatic'),'<path d="M15 3l2.5 6 6.5.5-5 4.3 1.6 6.4L15 16.7l-5.6 3.5 1.6-6.4-5-4.3 6.5-.5z"/>']];
+function renderLayQ(){const box=$('layq'),show=!SAMPLE&&IMGS.length>1&&P.shape!=='puzzle';box.hidden=!show;if(!show)return;
+ $('layq-t').textContent=polar()?L('Come disporre le foto attorno','How to arrange the photos around'):L('Come disporre le foto','How to arrange the photos');
+ box.querySelector('.lq').innerHTML=LQ.map(([k,l,svg])=>`<button type="button" data-l="${k}" aria-pressed="${P.lay===k}"><svg viewBox="0 0 30 24" fill="none" stroke="currentColor" stroke-width="1.8">${svg}</svg>${k==='fila'&&polar()?L('In fila (carosello)','In a row (carousel)'):l}</button>`).join('');}
+$('layq').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;P.lay=b.dataset.l;
+ if(P.lay==='griglia'){const n=IMGS.length;P.gc=Math.ceil(Math.sqrt(n));P.gr=Math.ceil(n/P.gc);}
+ store();syncUI();schedule();});
 function renderPhoto(){const box=$('ph');
  if(SAMPLE||!IMGS.length){box.hidden=true;return;}
  const m=IMGS[SEL],n=IMGS.length;box.hidden=false;
@@ -592,7 +609,7 @@ function ask(){if(!KOFI)return;const a=$('ask');
  a.hidden=false;}
 // ---------- slicer (solo nel programma installato) ----------
 const slName=()=>{const o=$('slicer').selectedOptions[0];return o&&o.value&&o.value!=='+'?o.textContent:L('slicer','slicer');};
-function labelSlicer(){const n=slName();$('sl-p').textContent=L('Invia pannello a ','Send panel to ')+n;$('sl-b').textContent=L('Invia alloggiamento a ','Send housing to ')+n;}
+function labelSlicer(){const n=slName();$('t-send').textContent=L('Invia pannello a ','Send panel to ')+n;$('sl-p').textContent=L('Invia pannello a ','Send panel to ')+n;$('sl-b').textContent=L('Invia alloggiamento a ','Send housing to ')+n;}
 function fillSlicer(r){const s=$('slicer');
  s.innerHTML=(r.lista.length?'':`<option value="">${L('Nessuno slicer trovato','No slicer found')}</option>`)+r.lista.map(x=>`<option value="${esc(x.exe)}">${esc(x.nome)}</option>`).join('')+`<option value="+">${L('Altro programma…','Other program…')}</option>`;
  s.value=r.scelto||'';if(s.selectedIndex<0)s.selectedIndex=0;labelSlicer();}
@@ -600,7 +617,7 @@ $('slicer').onchange=async()=>{const api=window.pywebview.api,v=$('slicer').valu
  if(v==='+')fillSlicer(await api.aggiungi_slicer());else if(v)fillSlicer(await api.imposta_slicer(v));};
 let slReady=false;
 async function initSlicer(){const api=window.pywebview&&window.pywebview.api;if(!api||slReady)return;slReady=true;
- $('sl-l').textContent='Slicer';$('slbox').hidden=false;fillSlicer(await api.elenca_slicer());}
+ $('sl-l').textContent='Slicer';$('slbox').hidden=false;$('t-send').hidden=false;fillSlicer(await api.elenca_slicer());}
 if(window.pywebview&&window.pywebview.api)initSlicer();else window.addEventListener('pywebviewready',initSlicer);
 function linkBtn(t,fn){const b=document.createElement('button');b.type='button';b.className='lnk';b.style.marginRight='12px';b.textContent=t;b.onclick=fn;return b;}
 async function save(name,buf,which,auto){
@@ -623,7 +640,7 @@ async function save(name,buf,which,auto){
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf],{type:'model/stl'}));a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);msg(L('Salvato: ','Saved: ')+name);ask();
 }
 async function exportPart(which,auto){
- const bt=[$('ex-p'),$('ex-b'),$('sl-p'),$('sl-b')];bt.forEach(b=>b.disabled=true);msg(L('Genero il file in alta qualità…','Building the high-quality file…'));
+ const bt=[$('ex-p'),$('ex-b'),$('sl-p'),$('sl-b'),$('t-send')];bt.forEach(b=>b.disabled=true);msg(L('Genero il file in alta qualità…','Building the high-quality file…'));
  await new Promise(r=>setTimeout(r,40));
  try{const m=model(parseFloat(P.res),which),part=which==='p'?m.panel:m.base;
   const dims=P.shape==='cil'?`D${P.Dc}x${P.H}`:P.shape==='cerchio'?`D${P.W}`:`${P.W}x${P.H}`;
@@ -633,7 +650,7 @@ async function exportPart(which,auto){
  bt.forEach(b=>b.disabled=false);
 }
 $('ex-p').onclick=()=>exportPart('p');$('ex-b').onclick=()=>exportPart('b');
-$('sl-p').onclick=()=>exportPart('p',true);$('sl-b').onclick=()=>exportPart('b',true);
+$('sl-p').onclick=()=>exportPart('p',true);$('t-send').onclick=()=>exportPart('p',true);$('sl-b').onclick=()=>exportPart('b',true);
 
 // ---------- vista 3D ----------
 const cv=$('cv'),wrap=$('cvwrap');
