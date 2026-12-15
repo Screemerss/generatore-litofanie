@@ -613,12 +613,24 @@ function labelSlicer(){const n=slName();$('t-send').textContent=L('Invia pannell
 function fillSlicer(r){const s=$('slicer');
  s.innerHTML=(r.lista.length?'':`<option value="">${L('Nessuno slicer trovato','No slicer found')}</option>`)+r.lista.map(x=>`<option value="${esc(x.exe)}">${esc(x.nome)}</option>`).join('')+`<option value="+">${L('Altro programma…','Other program…')}</option>`;
  s.value=r.scelto||'';if(s.selectedIndex<0)s.selectedIndex=0;labelSlicer();}
-$('slicer').onchange=async()=>{const api=window.pywebview.api,v=$('slicer').value;
+// versione web: la pagina non può avviare programmi, quindi il pulsante scarica il file e spiega come aprirlo nello slicer scelto
+const WEBSL=[['orca','OrcaSlicer'],['bambu','Bambu Studio'],['creality','Creality Print'],['cura','UltiMaker Cura'],['prusa','PrusaSlicer'],['altro',L('Altro slicer','Other slicer')]];
+let WEB=false;const REL='https://github.com/Screemerss/generatore-litofanie/releases/latest';
+function webSlicer(){if(slReady||(window.pywebview&&window.pywebview.api))return;WEB=true;
+ let v='orca';try{v=localStorage.getItem('litofanie.slicer')||'orca';}catch(e){}
+ $('slicer').innerHTML=WEBSL.map(([k,n])=>`<option value="${k}">${n}</option>`).join('');$('slicer').value=v;if($('slicer').selectedIndex<0)$('slicer').selectedIndex=0;
+ $('sl-l').textContent='Slicer';$('slbox').hidden=false;$('t-send').hidden=false;labelSlicer();}
+$('slicer').onchange=async()=>{if(WEB){try{localStorage.setItem('litofanie.slicer',$('slicer').value);}catch(e){}labelSlicer();return;}
+ const api=window.pywebview.api,v=$('slicer').value;
  if(v==='+')fillSlicer(await api.aggiungi_slicer());else if(v)fillSlicer(await api.imposta_slicer(v));};
 let slReady=false;
-async function initSlicer(){const api=window.pywebview&&window.pywebview.api;if(!api||slReady)return;slReady=true;
+async function initSlicer(){const api=window.pywebview&&window.pywebview.api;if(!api||slReady)return;slReady=true;WEB=false;
  $('sl-l').textContent='Slicer';$('slbox').hidden=false;$('t-send').hidden=false;fillSlicer(await api.elenca_slicer());}
-if(window.pywebview&&window.pywebview.api)initSlicer();else window.addEventListener('pywebviewready',initSlicer);
+if(window.pywebview&&window.pywebview.api)initSlicer();else{window.addEventListener('pywebviewready',initSlicer);setTimeout(webSlicer,1200);}
+function webDone(name){const n=slName(),box=$('msg');
+ box.innerHTML=L(`<b>File scaricato:</b> ${esc(name)}.<br>Per aprirlo in <b>${esc(n)}</b> trascinalo dalla barra dei download nella finestra di ${esc(n)}, oppure in ${esc(n)} usa File → Importa.<br>Con il programma per Windows si apre da solo, già con il profilo giusto: `,
+  `<b>File downloaded:</b> ${esc(name)}.<br>To open it in <b>${esc(n)}</b>, drag it from the downloads bar into the ${esc(n)} window, or use File → Import in ${esc(n)}.<br>The Windows program opens it for you, with the right profile: `);
+ const a=document.createElement('a');a.href=REL;a.target='_blank';a.rel='noopener';a.textContent=L('scarica il programma','download the program');a.style.color='var(--acc)';a.style.fontWeight='600';box.appendChild(a);}
 function linkBtn(t,fn){const b=document.createElement('button');b.type='button';b.className='lnk';b.style.marginRight='12px';b.textContent=t;b.onclick=fn;return b;}
 async function save(name,buf,which,auto){
  const api=window.pywebview&&window.pywebview.api;
@@ -634,10 +646,10 @@ async function save(name,buf,which,auto){
   return;}
  if(window.claude&&window.claude.use){msg(L('Preparo il salvataggio…','Preparing the download…'));let d=null;try{d=await window.claude.use('downloads');}catch(e){}
   if(!d){msg(L('Qui non posso salvare file: apri la pagina su claude.ai da computer.','Files cannot be saved here: open the page on claude.ai from a computer.'));return;}
-  try{await d.save({filename:name,data:new Blob([buf])});msg(L('Salvato: ','Saved: ')+name);ask();}
+  try{await d.save({filename:name,data:new Blob([buf])});if(auto)webDone(name);else msg(L('Salvato: ','Saved: ')+name);ask();}
   catch(e){msg(e&&e.code==='declined'?L('Salvataggio annullato.','Save cancelled.'):L('Salvataggio non riuscito (','Save failed (')+(e&&e.code||'error')+').');}
   return;}
- const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf],{type:'model/stl'}));a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);msg(L('Salvato: ','Saved: ')+name);ask();
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf],{type:'model/stl'}));a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);if(auto)webDone(name);else msg(L('Salvato: ','Saved: ')+name);ask();
 }
 async function exportPart(which,auto){
  const bt=[$('ex-p'),$('ex-b'),$('sl-p'),$('sl-b'),$('t-send')];bt.forEach(b=>b.disabled=true);msg(L('Genero il file in alta qualità…','Building the high-quality file…'));
