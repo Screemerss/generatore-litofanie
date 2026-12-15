@@ -8,7 +8,11 @@ import webbrowser
 
 import webview
 
+import slicer
+
 NOME = "Generatore di litofanie"
+DATI = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), NOME)
+PREF = slicer.Preferenze(DATI)
 
 
 def risorsa(*parti):
@@ -55,18 +59,58 @@ class Api:
             webbrowser.open(url)
         return True
 
+    # ---- slicer
+    def elenca_slicer(self):
+        return PREF.elenco()
+
+    def imposta_slicer(self, exe):
+        return PREF.scegli(exe)
+
+    def aggiungi_slicer(self):
+        """Finestra per scegliere a mano il programma .exe di uno slicer non riconosciuto."""
+        r = webview.windows[0].create_file_dialog(
+            webview.OPEN_DIALOG, directory=os.environ.get("ProgramFiles", "C:/"),
+            file_types=("Programmi (*.exe)",))
+        if r:
+            return PREF.aggiungi(r if isinstance(r, str) else r[0])
+        return PREF.elenco()
+
+    def percorso_auto(self, nome):
+        """File nella cartella Litofanie, senza chiedere nulla (per "Invia allo slicer")."""
+        percorso = os.path.join(cartella_utente(), os.path.basename(nome))
+        open(percorso, "wb").close()
+        return percorso
+
+    def invia_slicer(self, percorso, exe, parte, qualita, en=False):
+        """Apre l'STL nello slicer scelto; con OrcaSlicer installa anche il profilo giusto."""
+        exe = exe or PREF.elenco()["scelto"]
+        if not exe or not os.path.isfile(exe):
+            return "Slicer not found: choose it from the list." if en else "Slicer non trovato: sceglilo dall'elenco."
+        PREF.scegli(exe)
+        nome = slicer.nome_di(exe)
+        consiglio = ""
+        if slicer.e_orca(exe):
+            chiave = "alloggiamento" if parte == "b" else (qualita if qualita in PROFILI else "normale")
+            prof = installa_profilo(chiave)
+            consiglio = (f" Pick the process profile \u00ab{prof}\u00bb." if en
+                         else f" Scegli il profilo processo \u00ab{prof}\u00bb.")
+        else:
+            consiglio = (" Panel: 100% infill, 3 or more walls." if en and parte != "b"
+                         else " Housing: 15% infill, 0.20 mm layers." if en
+                         else " Pannello: riempimento 100%, pareti 3 o più." if parte != "b"
+                         else " Alloggiamento: riempimento 15%, layer 0,20 mm.")
+        try:
+            slicer.apri(exe, percorso)
+        except OSError as e:
+            return ("Could not open " if en else "Non riesco ad aprire ") + nome + f" ({e})"
+        return ("Opened in " if en else "Aperto in ") + nome + "." + consiglio
+
     def apri_orca(self, percorso, parte, qualita):
-        """Installa il profilo di stampa giusto in OrcaSlicer e apre l'STL. Restituisce un messaggio."""
-        if not os.path.exists(ORCA):
-            return "OrcaSlicer non trovato in " + ORCA
-        chiave = "alloggiamento" if parte == "b" else (qualita if qualita in PROFILI else "normale")
-        nome = installa_profilo(chiave)
-        subprocess.Popen([ORCA, os.path.normpath(percorso)], close_fds=True)
-        return f"Aperto in OrcaSlicer. Scegli il profilo processo \u00ab{nome}\u00bb."
+        """Compatibilit\u00e0 con le versioni precedenti della pagina."""
+        return self.invia_slicer(percorso, None, parte, qualita)
 
 
 # ---------------------------------------------------------------- profili OrcaSlicer (Ender-3 V3 SE)
-ORCA = "C:/Program Files/OrcaSlicer/orca-slicer.exe"
 CARTELLA_PROFILI = os.path.join(os.environ.get("APPDATA", ""), "OrcaSlicer", "user", "default", "process")
 _COMUNI = {
     "initial_layer_print_height": "0.2", "seam_position": "aligned", "enable_support": "0",
@@ -108,8 +152,7 @@ def installa_profilo(chiave):
 
 
 def main():
-    dati = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "Generatore di litofanie")
-    os.makedirs(dati, exist_ok=True)
+    os.makedirs(DATI, exist_ok=True)
     webview.create_window(
         NOME,
         url=risorsa("web", "index.html") if getattr(sys, "frozen", False) else risorsa("index.html"),
@@ -120,7 +163,7 @@ def main():
         maximized=True,
         background_color="#202328",
     )
-    webview.start(http_server=True, private_mode=False, storage_path=dati, icon=risorsa("icona.ico"))
+    webview.start(http_server=True, private_mode=False, storage_path=DATI, icon=risorsa("icona.ico"))
 
 
 if __name__ == "__main__":
